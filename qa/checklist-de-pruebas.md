@@ -243,6 +243,24 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 👀 Probado primero en QA y después en producción.
 
 
+### HU-56 · Asignar cocineros a un evento y gestionar su estado (RF-63, RN-05, RN-21)
+
+> **Sin SQL nuevo:** usa las tablas `personal` y `evento_personal` que ya existen.
+
+- [ ] 🤖👀 **Dos bloques:** en el evento, pestaña **Personal**, los meseros y los cocineros se asignan por separado, cada uno con su cantidad requerida (1 mesero por cada 20 asistentes; 2 cocineros por cada 25).
+- [ ] 🤖👀 **Asignar:** «Asignar cocineros» abre la lista de cocineros registrados; con 100 asistentes se pueden marcar hasta 8 y al llegar al número las demás casillas se bloquean. «Guardar asignación» muestra «Asignación guardada: 3 de 8 cocineros». Por la API, 9 dan 400.
+- [ ] 🤖👀 **Faltantes:** si faltan, el bloque lo dice («Faltan 5», «Alerta de personal: Faltan 5 cocineros…»), igual que con los meseros.
+- [ ] 🤖👀 **Cruces:** un cocinero ocupado en otro evento que se cruza sale bloqueado («Ocupado en «Evento» (12:00 – 16:00)»); por la API, 409. Si un evento termina justo cuando empieza el otro, sí se puede.
+- [ ] 🤖👀 **Estados:** cada cocinero asignado está *por confirmar* (al asignarlo), *confirmado* o *no puede*, y se cambia desde el selector junto a su nombre.
+- [ ] 🤖👀 **«No puede»:** quien está en «no puede» queda no disponible para todos los eventos de ese día (a cualquier hora); en otros días sigue disponible.
+- [ ] 🤖 **Balance y desviaciones:** el balance logístico muestra como disponibles los cocineros **confirmados** (con 8 confirmados de 8 queda «Listo»); la alerta de desviaciones (HU-25) cuenta los asignados que no estén en «no puede», igual que con los meseros.
+- [ ] 🤖 **Guardar un rol no toca el otro:** guardar los meseros no quita a los cocineros, ni al revés (antes de esta historia, guardar meseros borraba cualquier otra asignación del evento).
+- [ ] 🤖👀 **Celular:** en el encabezado de la ventana del evento el nombre se lee en horizontal, la X queda visible y las acciones van debajo.
+- [ ] 👀 La misma persona registrada como mesero y como cocinero son dos registros distintos: el sistema no detecta que se cruzan entre sí. Confirmar con el PO.
+- [ ] 👀 La alerta de desviaciones cuenta también a los «por confirmar» (así funciona con los meseros desde HU-25). Confirmar con el PO si para esta historia deben contar solo los confirmados.
+- [ ] 👀 Probado primero en QA y después en producción.
+
+
 ### HU-28 · Asignar meseros a un evento (RF-35)
 
 > Requiere la tabla `evento_personal` (SQL en `docs/sql-hu-28-asignacion-meseros.sql` para QA y producción).
