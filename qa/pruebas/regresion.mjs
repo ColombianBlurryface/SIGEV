@@ -2726,6 +2726,139 @@ await t('Pantalla HU-30: el detalle muestra nombre, contacto y estado de cada me
   await abrirDetalleEvento(vacio.id); await seccionAsignados().getByText('Todavía no hay meseros asignados a este evento').waitFor()
 })
 
+// ============ HU-56 · Asignar cocineros a un evento y gestionar su estado (RF-63, RN-05, RN-21) ============
+grupo = 'HU-56 Asignar cocineros a un evento (RF-63)'
+const GRIEGAS = ['Alfa', 'Beta', 'Gama', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota']
+const crearCocineros = async (n, prefijo) => { const lista = []; for (let i = 0; i < n; i++) lista.push((await nuevoCocinero(`${prefijo} ${GRIEGAS[i]} ${LETRAS}`)).cuerpo); return lista }
+const asignarCocineros = (eventoId, ids) => api(`/eventos/${eventoId}/cocineros`, { method: 'PUT', body: { personal_ids: ids } })
+const cocinerosDeEvento = async (eventoId) => (await api(`/eventos/${eventoId}/cocineros`)).cuerpo
+const estadoCocinero = (eventoId, id, estado) => api(`/eventos/${eventoId}/cocineros/${id}/estado`, { method: 'PATCH', body: { estado } })
+const idsAsignados = (a) => a.asignados.map((p) => p.id).sort((x, y) => x - y)
+const filaBalance = async (eventoId, nombre) => (await api(`/eventos/${eventoId}/balance`)).cuerpo.recursos.find((r) => r.recurso_nombre === nombre)
+const bloqueCocineros = () => page.getByRole('region', { name: 'Cocineros asignados' })
+const cuantos = async (bloque, quienes) => (await bloque.getByLabel(`${quienes} asignados frente a los requeridos`).innerText()).replace(/\s+/g, ' ').trim()
+
+await t('HU-56 API: en un evento de 100 asistentes se requieren 8 cocineros; con 3 asignados dice que faltan 5, y el detalle del evento los trae', async () => {
+  const ev = (await eventoMeseros(100)).cuerpo.evento; const cs = await crearCocineros(3, 'Cocina Tres')
+  const r = await asignarCocineros(ev.id, cs.map((c) => c.id)); igual(r.estado, 200, 'estado:')
+  igual(r.cuerpo.cocineros_requeridos, 8, 'requeridos:'); igual(r.cuerpo.total_asignados, 3); igual(r.cuerpo.deficit, 5, 'faltan:'); igual(r.cuerpo.estado, 'deficit')
+  cierto(/Faltan 5 cocineros para cumplir con el estándar requerido para 100 asistentes \(2 por cada 25 asistentes\)/.test(r.cuerpo.alerta_personal.mensaje), r.cuerpo.alerta_personal.mensaje)
+  cierto(r.cuerpo.asignados.every((c) => c.estado === 'por_confirmar'), 'no quedaron «por confirmar»')
+  const detalle = (await api(`/eventos/${ev.id}`)).cuerpo
+  igual(detalle.asignacion_cocineros.total_asignados, 3, 'detalle · cocineros:'); igual(detalle.asignacion_meseros.total_asignados, 0, 'detalle · meseros:')
+})
+await t('HU-56 API: no se asignan más cocineros que los requeridos (9 en un evento de 8 da 400; 8 queda completo) y no se mezclan los roles', async () => {
+  const ev = (await eventoMeseros(100)).cuerpo.evento; const cs = await crearCocineros(9, 'Cocina Tope')
+  const de9 = await asignarCocineros(ev.id, cs.map((c) => c.id)); igual(de9.estado, 400, '9 cocineros:'); cierto(/requiere 8 cocineros \(2 por cada 25 asistentes\): no puedes asignar más \(enviaste 9\)/.test(de9.cuerpo.detalle), de9.cuerpo.detalle)
+  igual((await cocinerosDeEvento(ev.id)).total_asignados, 0, 'no debía guardar nada:')
+  igual((await asignarCocineros(ev.id, cs.slice(0, 8).map((c) => c.id))).cuerpo.estado, 'completo', '8 de 8:')
+  const mesero = (await nuevoMesero(`Rol Cruzado ${LETRAS}`)).cuerpo
+  const r1 = await asignarCocineros(ev.id, [mesero.id]); igual(r1.estado, 400, 'un mesero como cocinero:'); cierto(/cocineros no son válidos/.test(r1.cuerpo.detalle), r1.cuerpo.detalle)
+  igual((await asignar(ev.id, [cs[0].id])).estado, 400, 'un cocinero como mesero:')
+  igual((await api(`/eventos/${ev.id}/meseros/${cs[0].id}/estado`, { method: 'PATCH', body: { estado: 'confirmado' } })).estado, 404, 'estado de un cocinero por la ruta de meseros:')
+})
+await t('HU-56 API: guardar los meseros no quita a los cocineros y guardar los cocineros no quita a los meseros', async () => {
+  const ev = (await eventoMeseros(100)).cuerpo.evento; const cs = await crearCocineros(3, 'Cocina Sigue'); const ms = await crearMeseros(3, 'Mesa Sigue')
+  await asignarCocineros(ev.id, cs.map((c) => c.id)); await estadoCocinero(ev.id, cs[0].id, 'confirmado')
+  igual((await asignar(ev.id, ms.map((m) => m.id))).estado, 200, 'guardar meseros:')
+  let c = await cocinerosDeEvento(ev.id); igual(JSON.stringify(idsAsignados(c)), JSON.stringify(ordenados(cs)), 'cocineros tras guardar meseros:'); igual(c.confirmados, 1, 'se perdió el estado:')
+  igual((await asignar(ev.id, [])).estado, 200, 'quitar todos los meseros:'); igual((await cocinerosDeEvento(ev.id)).total_asignados, 3, 'cocineros tras quitar meseros:')
+  await asignar(ev.id, ms.map((m) => m.id))
+  igual((await asignarCocineros(ev.id, [cs[1].id])).estado, 200, 'cambiar cocineros:'); igual((await meserosDe(ev.id)).total_asignados, 3, 'meseros tras guardar cocineros:')
+  igual((await asignarCocineros(ev.id, [])).estado, 200); igual((await meserosDe(ev.id)).total_asignados, 3, 'meseros tras quitar cocineros:'); c = await cocinerosDeEvento(ev.id); igual(c.total_asignados, 0)
+})
+await t('HU-56 API: un cocinero no puede estar en dos eventos que se cruzan (409 con evento y horario); si uno termina cuando empieza el otro, sí', async () => {
+  const dia = fechaLibre(); const [c] = await crearCocineros(1, 'Cocina Cruce')
+  const manana = await eventoA('CocinaManana', dia, '08:00'), tarde = await eventoA('CocinaTarde', dia, '12:00'), cruce = await eventoA('CocinaCruce', dia, '13:00', { duracion_horas: 3 })
+  igual((await asignarCocineros(manana.id, [c.id])).estado, 200, 'primer evento:')
+  igual((await asignarCocineros(tarde.id, [c.id])).estado, 200, 'termina uno (12:00) y empieza el otro:')
+  const r = await asignarCocineros(cruce.id, [c.id]); igual(r.estado, 409, 'cruce:'); cierto(new RegExp(`ya está asignado a «CocinaTarde ${LETRAS}».*12:00 – 16:00.*se cruza`).test(r.cuerpo.detalle), r.cuerpo.detalle)
+  const disp = (await api(`/eventos/${cruce.id}/cocineros/disponibles`)).cuerpo.candidatos.find((x) => x.id === c.id)
+  igual(disp.ocupado_en[0]?.motivo, 'cruce', 'el selector no lo marca ocupado:'); igual((await cocinerosDeEvento(cruce.id)).total_asignados, 0, 'se asignó pese al cruce:')
+})
+await t('HU-56 API: cada asignación tiene tres estados (por confirmar, confirmado, no puede) y se puede cambiar, también por la ruta general /staff', async () => {
+  const ev = (await eventoMeseros(100)).cuerpo.evento; const [c] = await crearCocineros(1, 'Cocina Estado'); await asignarCocineros(ev.id, [c.id])
+  for (const [estado, esperado] of [['confirmado', 'confirmado'], ['no_puede', 'no_puede'], ['por_confirmar', 'por_confirmar']]) {
+    const r = await estadoCocinero(ev.id, c.id, estado); igual(r.estado, 200, estado + ':'); igual(r.cuerpo.estado, esperado); igual(r.cuerpo.rol, 'cocinero')
+    igual((await cocinerosDeEvento(ev.id)).asignados[0].estado, esperado, 'guardado ' + estado + ':')
+  }
+  const g = await api(`/eventos/${ev.id}/staff/${c.id}/status`, { method: 'PATCH', body: { status: 'CONFIRMED' } }); igual(g.estado, 200, 'ruta general:'); igual(g.cuerpo.rol, 'cocinero'); igual(g.cuerpo.asignacion.confirmados, 1)
+  igual((await estadoCocinero(ev.id, c.id, 'quizas')).estado, 400, 'estado desconocido:')
+})
+await t('HU-56 API: «no puede» deshabilita al cocinero para todos los eventos de ese día (a cualquier hora) y en otro día sigue disponible', async () => {
+  const dia = fechaLibre(); const [c] = await crearCocineros(1, 'Cocina Nopuede')
+  const manana = await eventoA('NoPuedeManana', dia, '08:00'), noche = await eventoA('NoPuedeNoche', dia, '19:00'), otro = await eventoA('NoPuedeOtroDia', fechaLibre(), '08:00')
+  await asignarCocineros(manana.id, [c.id]); igual((await estadoCocinero(manana.id, c.id, 'no_puede')).estado, 200)
+  const r = await asignarCocineros(noche.id, [c.id]); igual(r.estado, 409, 'otro horario del mismo día:'); cierto(/no puede.*no está disponible ese día/i.test(r.cuerpo.detalle), r.cuerpo.detalle)
+  igual((await asignarCocineros(otro.id, [c.id])).estado, 200, 'otro día:')
+  const a = await cocinerosDeEvento(manana.id); igual(a.total_utiles, 0, 'quien no puede no debe contar:'); igual(a.deficit, 8, 'faltan:')
+  igual((await estadoCocinero(manana.id, c.id, 'confirmado')).estado, 200, 'volver a poder:'); igual((await asignarCocineros(noche.id, [c.id])).estado, 200, 'vuelve a estar disponible ese día:')
+})
+await t('HU-56 API: el balance logístico (HU-31) y las desviaciones (HU-25) muestran los cocineros confirmados', async () => {
+  const ev = (await eventoMeseros(100)).cuerpo.evento; const cs = await crearCocineros(8, 'Cocina Balance')
+  let f = await filaBalance(ev.id, 'Cocineros'); igual(f.cantidad_requerida, 8); igual(f.cantidad_disponible, 0, 'sin asignar:'); igual(f.estado, 'por_conseguir')
+  await asignarCocineros(ev.id, cs.map((c) => c.id)); f = await filaBalance(ev.id, 'Cocineros'); igual(f.cantidad_disponible, 0, 'por confirmar no cuenta como disponible:'); cierto(/Por confirmar: 8/.test(f.notas), f.notas)
+  for (const c of cs.slice(0, 3)) await estadoCocinero(ev.id, c.id, 'confirmado')
+  f = await filaBalance(ev.id, 'Cocineros'); igual(f.cantidad_disponible, 3, '3 confirmados:'); cierto(/Confirmados: 3/.test(f.notas), f.notas)
+  for (const c of cs.slice(3)) await estadoCocinero(ev.id, c.id, 'confirmado')
+  f = await filaBalance(ev.id, 'Cocineros'); igual(f.cantidad_disponible, 8, '8 confirmados:'); igual(f.estado, 'disponible', 'estado:')
+  const cocinaDe = async () => (await api(`/eventos/${ev.id}/staff-deviations`)).cuerpo.roles_breakdown.find((x) => x.role === 'COOKS')
+  let d = await cocinaDe(); igual(d.assigned_count, 8, 'desviaciones · asignados:'); igual(d.status, 'OK')
+  await estadoCocinero(ev.id, cs[0].id, 'no_puede'); d = await cocinaDe(); igual(d.assigned_count, 7, 'quien no puede no cuenta:'); igual(d.deficit, 1)
+  igual((await filaBalance(ev.id, 'Cocineros')).cantidad_disponible, 7, 'balance tras «no puede»:')
+  igual((await filaBalance(ev.id, 'Meseros')).cantidad_disponible, 0, 'los cocineros no suman como meseros:')
+})
+await t('HU-56 API: eliminar un cocinero del personal (HU-55) quita sus asignaciones a eventos', async () => {
+  const ev = (await eventoMeseros(100)).cuerpo.evento; const [c] = await crearCocineros(1, 'Cocina Baja'); await asignarCocineros(ev.id, [c.id])
+  igual((await eliminarMesero(c.id)).status, 204); igual((await cocinerosDeEvento(ev.id)).total_asignados, 0, 'sigue asignado:')
+})
+await t('HU-53 Pantalla: en el encabezado de la ventana el nombre del evento se lee en horizontal y la X de cerrar queda visible, también en celular', async () => {
+  const ev = (await eventoMeseros(100, { nombre_evento: 'Boda con nombre largo de prueba ' + LETRAS })).cuerpo.evento
+  await page.goto(`${URL}/eventos?evento=${ev.id}`); await ventanaDetalle().waitFor()
+  const titulo = await ventanaDetalle().locator('header h2').boundingBox(); const ventana = await ventanaDetalle().boundingBox()
+  cierto(titulo.width >= Math.min(260, ventana.width * 0.5), `el nombre quedó apretado: ${Math.round(titulo.width)} px de ${Math.round(ventana.width)} px`)
+  const x = await ventanaDetalle().getByRole('button', { name: 'Cerrar el detalle del evento' }).boundingBox()
+  cierto(x && x.x >= ventana.x && x.x + x.width <= ventana.x + ventana.width && x.y >= ventana.y, 'la X queda fuera de la ventana: ' + JSON.stringify(x))
+  await ventanaDetalle().getByRole('button', { name: 'Cerrar el detalle del evento' }).click(); await ventanaDetalle().waitFor({ state: 'detached' })
+})
+await t('HU-56 Pantalla: la pestaña Personal tiene dos bloques separados, cada uno con su requerido (0 de 5 meseros y 0 de 8 cocineros)', async () => {
+  const ev = (await eventoMeseros(100)).cuerpo.evento; await abrirDetalleEvento(ev.id); await bloqueCocineros().waitFor()
+  igual(await cuantos(seccionAsignados(), 'Meseros'), '0 de 5'); igual(await cuantos(bloqueCocineros(), 'Cocineros'), '0 de 8')
+  await bloqueCocineros().getByText('Todavía no hay cocineros asignados a este evento').waitFor(); await bloqueCocineros().getByRole('button', { name: 'Asignar cocineros' }).waitFor()
+  await seccionAsignados().getByRole('button', { name: 'Asignar meseros' }).waitFor()
+  await bloqueCocineros().getByText('Faltan 8', { exact: true }).waitFor()
+})
+await t('HU-56 Pantalla: asignar 3 cocineros guarda «3 de 8», avisa que faltan 5 y no cambia a los meseros; luego se cambia su estado', async () => {
+  const ev = (await eventoMeseros(100)).cuerpo.evento; const cs = await crearCocineros(3, 'Cocina Pantalla'); const ms = await crearMeseros(2, 'Mesa Pantalla'); await asignar(ev.id, ms.map((m) => m.id))
+  await abrirDetalleEvento(ev.id); await bloqueCocineros().getByRole('button', { name: 'Asignar cocineros' }).click()
+  const lista = page.getByRole('list', { name: 'Cocineros disponibles para asignar' }); await lista.waitFor()
+  await page.fill('#buscar-asignacion-cocineros', 'Cocina Pantalla')
+  for (const c of cs) await lista.locator('label', { hasText: c.nombre_completo }).locator('input[type=checkbox]').check()
+  await page.waitForSelector('text=/Faltan 5 cocineros para cumplir con el estándar \\(3 de 8 seleccionados\\)/')
+  await bloqueCocineros().getByRole('button', { name: 'Guardar asignación' }).click()
+  await page.waitForSelector('text=Asignación guardada: 3 de 8 cocineros')
+  await bloqueCocineros().getByText('Faltan 5', { exact: true }).waitFor(); igual(await cuantos(bloqueCocineros(), 'Cocineros'), '3 de 8')
+  igual(await cuantos(seccionAsignados(), 'Meseros'), '2 de 5', 'cambiaron los meseros:')
+  await bloqueCocineros().getByLabel(`Estado de ${cs[0].nombre_completo}`).selectOption('confirmado'); await page.waitForSelector(`text=${cs[0].nombre_completo} quedó como «Confirmado»`)
+  await bloqueCocineros().getByLabel(`Estado de ${cs[1].nombre_completo}`).selectOption('no_puede'); await page.waitForSelector(`text=${cs[1].nombre_completo} quedó como «No puede»`)
+  await bloqueCocineros().getByText('Faltan 6', { exact: true }).waitFor()
+  const a = await cocinerosDeEvento(ev.id); igual(a.confirmados, 1, 'confirmados:'); igual(a.no_pueden, 1, 'no pueden:'); igual((await meserosDe(ev.id)).total_asignados, 2, 'meseros al final:')
+})
+await t('HU-56 Pantalla: un cocinero ocupado en un evento que se cruza sale bloqueado «Ocupado en…», y al llegar al requerido se bloquean los demás', async () => {
+  const dia = fechaLibre(); const cs = await crearCocineros(6, 'Cocina Bloqueo')
+  const primero = await eventoA('CocinaPrimero', dia, '12:00'); await asignarCocineros(primero.id, [cs[0].id])
+  const corto = (await eventoMeseros(40, { fecha_evento: dia, hora_inicio: '14:00', duracion_horas: 4, nombre_evento: `CocinaCorto ${LETRAS}` })).cuerpo.evento   // requiere 4 cocineros y se cruza con el primero
+  await abrirDetalleEvento(corto.id); await bloqueCocineros().getByRole('button', { name: 'Asignar cocineros' }).click()
+  const lista = page.getByRole('list', { name: 'Cocineros disponibles para asignar' }); await lista.waitFor(); await page.fill('#buscar-asignacion-cocineros', 'Cocina Bloqueo')
+  const fila = (c) => lista.locator('label', { hasText: c.nombre_completo }); await fila(cs[0]).waitFor()
+  igual(await fila(cs[0]).locator('input[type=checkbox]').isDisabled(), true, 'el que se cruza no está bloqueado:'); cierto((await fila(cs[0]).innerText()).includes(`Ocupado en «CocinaPrimero ${LETRAS}» (12:00 – 16:00)`), 'sin el aviso «Ocupado en…»')
+  for (const c of cs.slice(1, 5)) await fila(c).locator('input[type=checkbox]').check()
+  await page.waitForSelector('text=Se han seleccionado los 4 cocineros requeridos')
+  igual(await fila(cs[5]).locator('input[type=checkbox]').isDisabled(), true, 'el quinto no está bloqueado por el tope:')
+  await fila(cs[1]).locator('input[type=checkbox]').uncheck(); igual(await fila(cs[5]).locator('input[type=checkbox]').isDisabled(), false, 'no se liberó el cupo:')
+})
+
+
 // ============ L. Catálogo ============
 grupo = 'Catálogo'
 await t('«Catálogo» es una opción del menú y abre su pantalla', async () => {

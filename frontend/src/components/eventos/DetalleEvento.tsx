@@ -15,7 +15,7 @@ import { buttonVariants } from '@/components/ui/button-variants'
 import { Modal } from '@/components/ui/modal'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { AsignacionMeseros, type MensajeAsignacion } from '@/components/eventos/AsignacionMeseros'
+import { AsignacionPersonal, type MensajeAsignacion } from '@/components/eventos/AsignacionPersonal'
 import { ComprasIngredientes } from '@/components/eventos/ComprasIngredientes'
 import { ComprasCocteles } from '@/components/eventos/ComprasCocteles'
 import { ModalBalanceLogistico } from '@/components/eventos/ModalBalanceLogistico'
@@ -46,6 +46,7 @@ import { cn } from '@/lib/utils'
 import { ApiError } from '@/services/api'
 import { eventosService } from '@/services/eventosService'
 import type { EstadoEvento, EventoDetalle, EventoListado } from '@/types/evento'
+import type { RolPersonal } from '@/types/personal'
 import { AvisoAlquiler, OrigenBadge } from './AlquilerMobiliario'
 import { BuffetBadge, EstadoBadge } from './EstadoBadge'
 
@@ -167,6 +168,7 @@ function agruparRequerimientos(detalle: EventoDetalle) {
     compras: detalle.compras_ingredientes,
     comprasCocteles: detalle.compras_cocteles,
     asignacion: detalle.asignacion_meseros,
+    asignacionCocineros: detalle.asignacion_cocineros,
     desviaciones: detalle.desviaciones_personal,
     vacio: detalle.productos_calculados.length + detalle.servicios_adicionales.length === 0,
   }
@@ -245,7 +247,7 @@ export function DetalleEvento({ evento, onCerrar, onCambio }: { evento: EventoLi
   const [abrirSoloFaltantes, setAbrirSoloFaltantes] = useState(false)
   const refsPestanas = useRef<Partial<Record<Pestana, HTMLButtonElement | null>>>({})
   // Mensaje de la asignación de meseros: se guarda aquí (y con el id del evento) porque el detalle se recarga al guardar
-  const [mensajeAsignacion, setMensajeAsignacion] = useState<{ eventoId: number; mensaje: MensajeAsignacion } | null>(null)
+  const [mensajeAsignacion, setMensajeAsignacion] = useState<{ eventoId: number; rol: RolPersonal; mensaje: MensajeAsignacion } | null>(null)
 
   // Estado del evento (HU-51 · RF-58)
   const [estadoLocal, setEstadoLocal] = useState<EstadoEvento>(evento.estado)
@@ -325,6 +327,19 @@ export function DetalleEvento({ evento, onCerrar, onCambio }: { evento: EventoLi
     </>
   )
 
+  // HU-28 y HU-56: la asignación de un rol. El mensaje de éxito se guarda aquí porque el detalle se recarga al guardar
+  const bloqueAsignacion = (rol: RolPersonal, asignacion: EventoDetalle['asignacion_meseros']) => (
+    <AsignacionPersonal
+      rol={rol}
+      eventoId={evento.id}
+      estadoEvento={evento.estado}
+      asignacion={asignacion}
+      mensaje={mensajeAsignacion?.eventoId === evento.id && mensajeAsignacion.rol === rol ? mensajeAsignacion.mensaje : null}
+      onMensaje={(mensaje) => setMensajeAsignacion(mensaje ? { eventoId: evento.id, rol, mensaje } : null)}
+      onCambio={recargar}
+    />
+  )
+
   const sinRequerimientos = (texto: string) => (
     <p className="rounded-[10px] bg-background px-3 py-3 text-[13.5px] text-subtle">{texto}</p>
   )
@@ -335,9 +350,10 @@ export function DetalleEvento({ evento, onCerrar, onCambio }: { evento: EventoLi
       onCerrar={onCerrar}
       className="h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-[1600px] sm:h-[calc(100dvh-3rem)] sm:w-[calc(100vw-3rem)]"
     >
-      {/* Arriba: nombre, fecha, estado, la acción de editar y la X para cerrar */}
-      <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4 sm:px-6 sm:py-5">
-        <div className="flex min-w-0 flex-col gap-2">
+      {/* Arriba: nombre, fecha, estado, las acciones y la X para cerrar. En celular las acciones van debajo del nombre (si no,
+          le quitan todo el ancho y el nombre queda una letra por línea) y la X se queda arriba a la derecha */}
+      <header className="relative flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-6 sm:py-5">
+        <div className="flex min-w-0 flex-col gap-2 pr-10 sm:pr-0">
           <div className="flex flex-wrap items-center gap-2">
             <EstadoBadge estado={estadoLocal} />
             {evento.es_modalidad_buffet && <BuffetBadge className="rounded-full px-2.5 py-1 text-[12.5px]" />}
@@ -347,7 +363,7 @@ export function DetalleEvento({ evento, onCerrar, onCambio }: { evento: EventoLi
             {formatearFecha(evento.fecha_evento)} · {capitalizar(evento.tipo_evento)}
           </span>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
           <Button
             type="button"
             variant="secondary"
@@ -370,7 +386,7 @@ export function DetalleEvento({ evento, onCerrar, onCambio }: { evento: EventoLi
             type="button"
             onClick={onCerrar}
             aria-label="Cerrar el detalle del evento"
-            className="flex size-9 cursor-pointer items-center justify-center rounded-[10px] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+            className="absolute top-3 right-3 flex size-9 cursor-pointer items-center justify-center rounded-[10px] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring sm:static"
           >
             <X aria-hidden="true" className="size-5" />
           </button>
@@ -540,10 +556,12 @@ export function DetalleEvento({ evento, onCerrar, onCambio }: { evento: EventoLi
           </>
         )}
 
-        {/* Personal: los requeridos por regla (HU-21 y HU-22) y la asignación de meseros (HU-28 a HU-30) */}
+        {/* Personal: los requeridos por regla (HU-21 y HU-22) y la asignación de meseros y cocineros (HU-28 a HU-30, HU-56) */}
         {activa === 'personal' && (
           <>
-            <div className="grid gap-3 md:grid-cols-2">
+            {/* Meseros y cocineros van en bloques separados, cada uno con su cantidad requerida y su asignación (HU-28, HU-56) */}
+            <div className="grid items-start gap-5 lg:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-3.5">
               {/* HU-21: personal de servicio. Se calcula con los asistentes (1 por cada 20, redondeado hacia arriba) */}
               <div className="flex items-center gap-3.5 rounded-[10px] bg-accent px-3.5 py-3 text-accent-foreground">
                 <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-card">
@@ -557,7 +575,10 @@ export function DetalleEvento({ evento, onCerrar, onCambio }: { evento: EventoLi
                   {formatearNumero(calcularMeseros(evento.asistentes))}
                 </span>
               </div>
+                {requerimientos && bloqueAsignacion('mesero', requerimientos.asignacion)}
+              </div>
 
+              <div className="flex min-w-0 flex-col gap-3.5">
               {/* HU-22: cocineros. Una sola regla para todos los eventos, sin depender de la comida (2 por cada 25, hacia arriba) */}
               <div className="flex items-center gap-3.5 rounded-[10px] bg-accent px-3.5 py-3 text-accent-foreground">
                 <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-card">
@@ -571,20 +592,11 @@ export function DetalleEvento({ evento, onCerrar, onCambio }: { evento: EventoLi
                   {formatearNumero(calcularCocineros(evento.asistentes))}
                 </span>
               </div>
+                {requerimientos && bloqueAsignacion('cocinero', requerimientos.asignacionCocineros)}
+              </div>
             </div>
 
             {estadoCarga}
-            {/* HU-28: los meseros asignados frente a los requeridos, y el selector para asignarlos */}
-            {requerimientos && (
-              <AsignacionMeseros
-                eventoId={evento.id}
-                estadoEvento={evento.estado}
-                asignacion={requerimientos.asignacion}
-                mensaje={mensajeAsignacion?.eventoId === evento.id ? mensajeAsignacion.mensaje : null}
-                onMensaje={(mensaje) => setMensajeAsignacion(mensaje ? { eventoId: evento.id, mensaje } : null)}
-                onCambio={recargar}
-              />
-            )}
           </>
         )}
 
@@ -619,7 +631,10 @@ export function DetalleEvento({ evento, onCerrar, onCambio }: { evento: EventoLi
         onCerrar={() => setModalBalanceAbierto(false)}
         eventoId={evento.id}
         soloFaltantesInicial={abrirSoloFaltantes}
-        refrescoKey={`${requerimientos?.asignacion?.meseros_asignados}-${requerimientos?.asignacion?.confirmados}-${requerimientos?.asignacion?.por_confirmar}-${requerimientos?.asignacion?.estado}`}
+        // El balance se vuelve a pedir cuando cambia la asignación de meseros o de cocineros
+        refrescoKey={[requerimientos?.asignacion, requerimientos?.asignacionCocineros]
+          .map((a) => `${a?.total_asignados}-${a?.confirmados}-${a?.por_confirmar}-${a?.estado}`)
+          .join('|')}
       />
     </Modal>
   )

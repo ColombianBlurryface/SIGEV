@@ -9,7 +9,10 @@ const { crearEvento, actualizarEvento, listarEventos, obtenerDetalleEvento, camb
 const { validarCreacionEvento, validarEdicionEvento } = require('../middlewares/validarEvento');
 const { calcularComprasPrevio } = require('../controllers/comprasController');
 const { calcularComprasCoctelesPrevio } = require('../controllers/comprasCoctelesController');
-const { listarMeserosDelEvento, listarMeserosDisponibles, asignarMeseros, cambiarEstadoAsignacion, listarChecklistMeseros } = require('../controllers/asignacionMeserosController');
+const {
+  listarMeserosDelEvento, listarMeserosDisponibles, asignarMeseros, cambiarEstadoMesero, listarChecklistMeseros,
+  listarCocinerosDelEvento, listarCocinerosDisponibles, asignarCocineros, cambiarEstadoCocinero, cambiarEstadoPersonal
+} = require('../controllers/asignacionPersonalController');
 const { obtenerDesviacionesPersonal } = require('../controllers/desviacionesPersonalController');
 const { obtenerBalanceEvento, sincronizarBalanceEvento, cambiarEstadoRecursoBalance, establecerFechaLimiteRecurso } = require('../controllers/balanceController');
 
@@ -33,8 +36,15 @@ router.get('/:id/meseros/disponibles', listarMeserosDisponibles);
 router.put('/:id/meseros', asignarMeseros);
 router.post('/:id/meseros', asignarMeseros);
 // Estado de una asignación (HU-29 · RF-36): por_confirmar | confirmado | no_puede (también PENDING | CONFIRMED | UNAVAILABLE)
-router.patch('/:id/meseros/:personalId/estado', cambiarEstadoAsignacion);
-router.patch('/:id/staff/:personalId/status', cambiarEstadoAsignacion);
+router.patch('/:id/meseros/:personalId/estado', cambiarEstadoMesero);
+// Cocineros asignados a un evento (HU-56 · RF-63): lo mismo que los meseros, con 2 requeridos por cada 25 asistentes
+router.get('/:id/cocineros', listarCocinerosDelEvento);
+router.get('/:id/cocineros/disponibles', listarCocinerosDisponibles);
+router.put('/:id/cocineros', asignarCocineros);
+router.post('/:id/cocineros', asignarCocineros);
+router.patch('/:id/cocineros/:personalId/estado', cambiarEstadoCocinero);
+// Ruta general: cambia el estado de la asignación de cualquiera de los dos roles
+router.patch('/:id/staff/:personalId/status', cambiarEstadoPersonal);
 // Lista de meseros programados del evento, para el checklist (HU-30 · RF-37)
 router.get('/:id/staff/waiters', listarChecklistMeseros);
 

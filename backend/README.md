@@ -187,6 +187,10 @@ Todas las rutas empiezan por `/api`. Los cuerpos se envían y reciben en JSON.
 | PUT / POST | `/eventos/:id/meseros` | Asignar meseros a un evento: sincroniza la lista completa `{ personal_ids: [..] }` (HU-28) |
 | PATCH | `/eventos/:id/meseros/:personalId/estado` | Cambia el estado de UNA asignación: `{ "estado": "por_confirmar" \| "confirmado" \| "no_puede" }` (también `PENDING`, `CONFIRMED`, `UNAVAILABLE`, y la ruta `/eventos/:id/staff/:personalId/status` con `{ "status": … }`) (HU-29) |
 | GET | `/eventos/:id/staff/waiters` | Lista de meseros programados del evento para el checklist: `{ event_id, total_assigned, staff_checklist: [{ staff_id, full_name, contact_info, assignment_status }] }` (HU-30) |
+| GET | `/eventos/:id/cocineros` | Cocineros asignados a un evento y cuántos faltan frente a los requeridos, 2 por cada 25 asistentes (HU-56) |
+| GET | `/eventos/:id/cocineros/disponibles` | Cocineros registrados marcando los asignados y los ocupados en otro evento (HU-56) |
+| PUT / POST | `/eventos/:id/cocineros` | Asignar cocineros a un evento: sincroniza la lista de cocineros `{ personal_ids: [..] }` sin tocar los meseros (HU-56) |
+| PATCH | `/eventos/:id/cocineros/:personalId/estado` | Cambia el estado de la asignación de un cocinero (HU-56). `/eventos/:id/staff/:personalId/status` sirve para meseros y cocineros |
 | GET | `/catalogo/recetas` | Resumen: cuántos ingredientes tiene la receta de cada plato (HU-46) |
 | GET | `/catalogo/ingredientes` | El maestro de ingredientes con su unidad de compra (HU-46) |
 | GET | `/catalogo/:id/receta` | La receta de un plato (HU-46) |
@@ -320,7 +324,7 @@ Respuesta `200` (la misma de `GET`):
 
 #### `POST /api/personal` y `GET /api/personal` (HU-26 · RF-33)
 
-Personal de servicio, hoy solo **meseros**. Una sola tabla `personal` con un `rol` (`mesero` hoy; cocineros u otros perfiles después, sin tablas nuevas) y `activo`, que permite el borrado lógico de la HU-27.
+Personal de servicio: **meseros** y **cocineros** (HU-55). Una sola tabla `personal` con un `rol` (`mesero` o `cocinero`) y `activo`, que permite el borrado lógico de la HU-27.
 
 ```json
 { "nombre_completo": "Carlos Rodríguez", "contacto": "3001234567", "rol": "mesero" }
@@ -339,6 +343,8 @@ Personal de servicio, hoy solo **meseros**. Una sola tabla `personal` con un `ro
 Las reglas están en [`src/config/reglasRegistroPersonal.js`](src/config/reglasRegistroPersonal.js) y se prueban con `npm test`. La tabla es nueva (solo agrega): ver `docs/sql-hu-26-personal.sql`.
 
 **`DELETE /api/personal/:id` (HU-27 · RF-34).** Elimina un mesero con **borrado lógico**: pone `activo = false` (la fila del mesero no se borra, pero **sus asignaciones a eventos sí**: RF-38, sin historial de asignaciones) y deja de aparecer en `GET /api/personal`. Respuestas: `204` sin cuerpo; `404` si el mesero no existe o ya fue eliminado (`«El mesero con ID 123 no existe o ya fue eliminado.»`); `400` si el id no es un entero positivo (`abc`, `0`, `-1`, `1.5`, gigantes); `401` sin sesión. Es una sola sentencia (`UPDATE … WHERE id = $1 AND activo = true`): 10 eliminaciones simultáneas del mismo mesero dan un `204` y nueve `404`, nunca un `500`. Un mesero eliminado se puede volver a registrar con los mismos datos (el índice único solo cuenta a los activos).
+
+**Asignar cocineros a un evento (HU-56 · RF-63).** Funciona igual que la asignación de meseros (mismas rutas con `cocineros`, mismas reglas de tope, cruces, estados y «no puede»), con **2 cocineros requeridos por cada 25 asistentes**. La respuesta trae `cocineros_requeridos` y `cocineros_asignados` (y, en los dos roles, `rol`, `requeridos` y `asignados`); el detalle del evento incluye `asignacion_cocineros`. Cada rol se sincroniza por separado: guardar uno no quita las asignaciones del otro. La lógica común está en `src/controllers/asignacionPersonalController.js`. No necesita SQL nuevo.
 
 **Asignar meseros a un evento (HU-28 · RF-35).** `PUT /api/eventos/:id/meseros` (también `POST`, como lo define la historia) con `{ "personal_ids": [3, 7, 9] }` **sincroniza la lista completa**: los meseros que no vienen se quitan, los nuevos se agregan (sin duplicar) y una lista vacía los quita a todos. `GET /api/eventos/:id/meseros` y el bloque `asignacion_meseros` del detalle del evento devuelven lo mismo:
 

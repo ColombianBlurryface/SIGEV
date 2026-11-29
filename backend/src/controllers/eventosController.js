@@ -266,7 +266,7 @@ const guardarServiciosEvento = async (client, eventoId, duracionHoras, servicios
 const { UMBRAL_ALQUILER } = require('../config/parametros');
 const { comprasDeEvento } = require('./comprasController');
 const { comprasCoctelesDeEvento } = require('./comprasCoctelesController');
-const { armarAsignacion } = require('./asignacionMeserosController');
+const { armarAsignacion } = require('./asignacionPersonalController');
 const { armarDesviacionesPersonal } = require('./desviacionesPersonalController');
 
 /**
@@ -661,6 +661,8 @@ const obtenerDetalleEvento = async (req, res) => {
       compras_cocteles: await comprasCoctelesDeEvento(pool, id, asistentes),
       // Meseros asignados al evento y cuántos faltan o sobran frente a los requeridos (HU-28 · RF-35)
       asignacion_meseros: await armarAsignacion(pool, id, asistentes),
+      // Cocineros asignados al evento, igual que los meseros (HU-56 · RF-63)
+      asignacion_cocineros: await armarAsignacion(pool, id, asistentes, 'cocinero'),
       // Desviaciones y alertas de personal (HU-25 · RF-32)
       desviaciones_personal: await armarDesviacionesPersonal(pool, id, asistentes)
     });

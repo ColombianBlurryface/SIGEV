@@ -1,12 +1,14 @@
 /**
- * Asignación de meseros a un evento (HU-28 · RF-35).
+ * Asignación de personal a un evento: meseros (HU-28 · RF-35) y cocineros (HU-56 · RF-63). Las dos usan la misma lógica;
+ * lo que cambia por rol está en ROLES_ASIGNABLES (config/reglasAsignacionPersonal.js).
  *
- *   GET /api/eventos/:id/meseros              los meseros asignados y cuántos faltan frente a los requeridos
- *   GET /api/eventos/:id/meseros/disponibles  los meseros registrados, marcando los asignados y los ocupados en otro evento
- *   PUT /api/eventos/:id/meseros              sincroniza la lista: { personal_ids: [..] } reemplaza la anterior
- *   POST /api/eventos/:id/meseros             igual que PUT (la historia lo define como POST)
- *   PATCH /api/eventos/:id/meseros/:personalId/estado   cambia el estado de UNA asignación (HU-29 · RF-36)
- *   GET /api/eventos/:id/staff/waiters        lista de meseros programados del evento, para el checklist (HU-30 · RF-37)
+ *   GET /api/eventos/:id/meseros | cocineros               los asignados de ese rol y cuántos faltan frente a los requeridos
+ *   GET /api/eventos/:id/meseros|cocineros/disponibles     los registrados de ese rol, marcando asignados y ocupados
+ *   PUT /api/eventos/:id/meseros | cocineros               sincroniza la lista de ese rol: { personal_ids: [..] }
+ *   POST /api/eventos/:id/meseros | cocineros              igual que PUT (la HU-28 lo define como POST)
+ *   PATCH /api/eventos/:id/meseros|cocineros/:personalId/estado   cambia el estado de UNA asignación (HU-29, HU-56)
+ *   PATCH /api/eventos/:id/staff/:personalId/status        igual, para cualquiera de los dos roles
+ *   GET /api/eventos/:id/staff/waiters                     lista de meseros programados, para el checklist (HU-30 · RF-37)
  *
  * Estado de cada asignación (HU-29): por_confirmar (al asignar), confirmado o no_puede. Quien «no puede» sigue en la lista
  * pero NO cuenta para el estándar de personal (HU-25) ni para el tope. Además queda no disponible para los demás eventos de ESA
@@ -22,9 +24,9 @@
  * mesero eliminado (borrado lógico, HU-27) pierde sus asignaciones (RF-38).
  */
 const pool = require('../config/db');
-const { calcularMeseros } = require('../config/reglasPersonal');
 const {
-  ESTADOS_CERRADOS, ESTADO_NO_CUENTA, ESTADO_POR_DEFECTO, idDeRuta, compararConRequeridos, validarAsignacion, validarEstado, contarUtiles
+  ROLES_ASIGNABLES, ESTADOS_CERRADOS, ESTADO_NO_CUENTA, ESTADO_POR_DEFECTO, idDeRuta, compararConRequeridos, validarAsignacion,
+  validarEstado, contarUtiles
 } = require('../config/reglasAsignacionPersonal');
 
 // Código en inglés de cada estado (el que usa la historia HU-29)
@@ -44,36 +46,42 @@ const describirHorario = (c) => {
   return `${c.hora_inicio} – ${c.fin_hora}${c.fin_fecha !== c.fecha ? ' (día siguiente)' : ''}`;
 };
 
-// Los meseros programados (asignados y activos) de un evento con su estado: UNA sola consulta con JOIN entre la tabla
-// intermedia y la de personal (sin consultar mesero por mesero). Es la «foto» actual: solo lo que hay en la tabla.
-const consultarChecklist = async (cliente, eventoId) => {
+// Las personas de un rol programadas (asignadas y activas) en un evento con su estado: UNA sola consulta con JOIN entre
+// la tabla intermedia y la de personal (sin consultar persona por persona). Es la «foto» actual: solo lo que hay.
+const consultarChecklist = async (cliente, eventoId, rol = 'mesero') => {
   const { rows } = await cliente.query(
     `SELECT p.id, p.nombre_completo, p.contacto, ep.estado
      FROM evento_personal ep JOIN personal p ON p.id = ep.personal_id
-     WHERE ep.evento_id = $1 AND p.activo = true AND p.rol = 'mesero'
+     WHERE ep.evento_id = $1 AND p.activo = true AND p.rol = $2
      ORDER BY lower(p.nombre_completo), p.id`,
-    [eventoId]
+    [eventoId, rol]
   );
   return rows;
 };
 
-// Los meseros asignados y ACTIVOS de un evento, con la comparación frente a los requeridos (HU-21: 1 por cada 20).
-// Solo cuentan para el estándar los que no están en «no_puede» (HU-29).
-const armarAsignacion = async (cliente, eventoId, asistentes) => {
-  const rows = await consultarChecklist(cliente, eventoId);
-  const requeridos = calcularMeseros(asistentes);
+// El personal de un rol asignado y ACTIVO de un evento, comparado con los requeridos (meseros: 1 por cada 20 asistentes;
+// cocineros: 2 por cada 25). Solo cuentan para el estándar los que no están en «no_puede» (HU-29).
+// La respuesta trae los nombres propios del rol (meseros_requeridos, cocineros_asignados…) y los generales (requeridos, asignados).
+const armarAsignacion = async (cliente, eventoId, asistentes, rol = 'mesero') => {
+  const { uno, varios, regla, requeridos: calcular } = ROLES_ASIGNABLES[rol];
+  const rows = await consultarChecklist(cliente, eventoId, rol);
+  const requeridos = calcular(asistentes);
   const utiles = contarUtiles(rows.map((r) => r.estado));
   const comparacion = compararConRequeridos(utiles, requeridos);
   const falta = comparacion.deficit;
 
+  const asignados = rows.map((r) => ({ ...r, assignment_status: CODIGO_INGLES[r.estado] }));
+
   return {
     evento_id: eventoId,
+    rol,
     total_asignados: rows.length,
     total_utiles: utiles,
     por_confirmar: rows.filter((r) => r.estado === 'por_confirmar').length,
     confirmados: rows.filter((r) => r.estado === 'confirmado').length,
     no_pueden: rows.length - utiles,
-    meseros_requeridos: requeridos,
+    requeridos,
+    [`${varios}_requeridos`]: requeridos,
     ...comparacion,
     alerta_personal: {
       activa: comparacion.estado === 'deficit',
@@ -81,12 +89,13 @@ const armarAsignacion = async (cliente, eventoId, asistentes) => {
       diferencia: comparacion.diferencia,
       deficit: comparacion.deficit,
       mensaje: comparacion.estado === 'deficit'
-        ? `Faltan ${falta} ${falta === 1 ? 'mesero' : 'meseros'} para cumplir con el estándar requerido para ${asistentes} asistentes (1 por cada 20 asistentes).`
+        ? `Faltan ${falta} ${falta === 1 ? uno : varios} para cumplir con el estándar requerido para ${asistentes} asistentes (${regla}).`
         : comparacion.estado === 'completo'
-          ? 'La dotación de meseros cumple con el estándar requerido (1 por cada 20 asistentes).'
-          : `La dotación de meseros supera el estándar requerido (+${comparacion.excedente} ${comparacion.excedente === 1 ? 'mesero' : 'meseros'}).`
+          ? `La dotación de ${varios} cumple con el estándar requerido (${regla}).`
+          : `La dotación de ${varios} supera el estándar requerido (+${comparacion.excedente} ${comparacion.excedente === 1 ? uno : varios}).`
     },
-    meseros_asignados: rows.map((r) => ({ ...r, assignment_status: CODIGO_INGLES[r.estado] }))
+    asignados,
+    [`${varios}_asignados`]: asignados
   };
 };
 
@@ -135,17 +144,18 @@ const cargarEvento = async (cliente, id, bloquear = false) => {
   return rows[0] || null;
 };
 
-// GET /api/eventos/:id/meseros
-const listarMeserosDelEvento = async (req, res) => {
+// GET /api/eventos/:id/meseros | cocineros
+const listarDelEvento = (rol) => async (req, res) => {
+  const { varios } = ROLES_ASIGNABLES[rol];
   const id = idDeRuta(req.params.id);
   if (id === null) return datosInvalidos(res, 'El identificador del evento no es válido.');
   try {
     const evento = await cargarEvento(pool, id);
     if (!evento) return res.status(404).json({ error: 'Evento no encontrado' });
-    res.json(await armarAsignacion(pool, id, evento.asistentes));
+    res.json(await armarAsignacion(pool, id, evento.asistentes, rol));
   } catch (error) {
-    console.error('Error al consultar los meseros de un evento (HU-28):', error);
-    res.status(500).json({ error: 'Error al consultar los meseros del evento' });
+    console.error(`Error al consultar los ${varios} de un evento (HU-28, HU-56):`, error);
+    res.status(500).json({ error: `Error al consultar los ${varios} del evento` });
   }
 };
 
@@ -180,43 +190,44 @@ const listarChecklistMeseros = async (req, res) => {
   }
 };
 
-// GET /api/eventos/:id/meseros/disponibles — todos los meseros activos, con su situación frente a ESTE evento
-const listarMeserosDisponibles = async (req, res) => {
+// GET /api/eventos/:id/meseros|cocineros/disponibles — todos los activos de ese rol, con su situación frente a ESTE evento
+const listarDisponibles = (rol) => async (req, res) => {
+  const { varios, requeridos: calcular } = ROLES_ASIGNABLES[rol];
   const id = idDeRuta(req.params.id);
   if (id === null) return datosInvalidos(res, 'El identificador del evento no es válido.');
   try {
     const evento = await cargarEvento(pool, id);
     if (!evento) return res.status(404).json({ error: 'Evento no encontrado' });
-    const { rows: meseros } = await pool.query(
-      `SELECT id, nombre_completo, contacto FROM personal WHERE activo = true AND rol = 'mesero' ORDER BY lower(nombre_completo), id`
+    const { rows: personas } = await pool.query(
+      'SELECT id, nombre_completo, contacto FROM personal WHERE activo = true AND rol = $1 ORDER BY lower(nombre_completo), id',
+      [rol]
     );
     const { rows: propios } = await pool.query('SELECT personal_id, estado FROM evento_personal WHERE evento_id = $1', [id]);
     const asignados = new Map(propios.map((r) => [r.personal_id, r.estado]));
     // Por «no puede» ese día solo se revisa a quien aún no está en este evento: los ya asignados conservan su lugar
-    const conflictos = await conflictosDeCruce(pool, id, meseros.map((m) => m.id), meseros.filter((m) => !asignados.has(m.id)).map((m) => m.id));
-    res.json({
-      evento_id: id,
-      meseros_requeridos: calcularMeseros(evento.asistentes),
-      meseros: meseros.map((m) => ({
-        ...m,
-        asignado: asignados.has(m.id),
-        estado: asignados.get(m.id) || null,
-        ocupado_en: conflictos
-          .filter((c) => c.personal_id === m.id)
-          .map(({ evento_id, nombre_evento, fecha, horario, motivo }) => ({ evento_id, nombre_evento, fecha, horario, motivo }))
-      }))
-    });
+    const conflictos = await conflictosDeCruce(pool, id, personas.map((m) => m.id), personas.filter((m) => !asignados.has(m.id)).map((m) => m.id));
+    const candidatos = personas.map((m) => ({
+      ...m,
+      asignado: asignados.has(m.id),
+      estado: asignados.get(m.id) || null,
+      ocupado_en: conflictos
+        .filter((c) => c.personal_id === m.id)
+        .map(({ evento_id, nombre_evento, fecha, horario, motivo }) => ({ evento_id, nombre_evento, fecha, horario, motivo }))
+    }));
+    const requeridos = calcular(evento.asistentes);
+    res.json({ evento_id: id, rol, requeridos, [`${varios}_requeridos`]: requeridos, candidatos, [varios]: candidatos });
   } catch (error) {
-    console.error('Error al consultar los meseros disponibles (HU-28):', error);
-    res.status(500).json({ error: 'Error al consultar los meseros disponibles' });
+    console.error(`Error al consultar los ${varios} disponibles (HU-28, HU-56):`, error);
+    res.status(500).json({ error: `Error al consultar los ${varios} disponibles` });
   }
 };
 
-// PUT|POST /api/eventos/:id/meseros — sincronización completa
-const asignarMeseros = async (req, res) => {
+// PUT|POST /api/eventos/:id/meseros | cocineros — sincronización completa de UN rol (el otro no se toca)
+const asignar = (rol) => async (req, res) => {
+  const { uno, varios, regla, requeridos: calcular } = ROLES_ASIGNABLES[rol];
   const id = idDeRuta(req.params.id);
   if (id === null) return datosInvalidos(res, 'El identificador del evento no es válido.');
-  const datos = validarAsignacion(req.body);
+  const datos = validarAsignacion(req.body, rol);
   if (datos.error) return datosInvalidos(res, datos.error);
 
   const cliente = await pool.connect();
@@ -234,33 +245,36 @@ const asignarMeseros = async (req, res) => {
     }
 
     // Quienes ya están en este evento como «no puede» se quedan así y no cuentan para el tope ni para los cruces (HU-29)
-    const { rows: actuales } = await cliente.query('SELECT personal_id, estado FROM evento_personal WHERE evento_id = $1', [id]);
+    const { rows: actuales } = await cliente.query(
+      'SELECT ep.personal_id, ep.estado FROM evento_personal ep JOIN personal p ON p.id = ep.personal_id WHERE ep.evento_id = $1 AND p.rol = $2',
+      [id, rol]
+    );
     const noPueden = new Set(actuales.filter((r) => r.estado === ESTADO_NO_CUENTA).map((r) => r.personal_id));
     const yaAsignados = new Set(actuales.map((r) => r.personal_id));
     const queCuentan = datos.ids.filter((x) => !noPueden.has(x));
 
-    // TOPE: no más meseros que los requeridos (1 por cada 20 asistentes)
-    const requeridos = calcularMeseros(evento.asistentes);
+    // TOPE: no más personas del rol que las requeridas
+    const requeridos = calcular(evento.asistentes);
     if (queCuentan.length > requeridos) {
       await cliente.query('ROLLBACK');
       return datosInvalidos(
         res,
-        `Este evento requiere ${requeridos} ${requeridos === 1 ? 'mesero' : 'meseros'} (1 por cada 20 asistentes): no puedes asignar más (enviaste ${queCuentan.length}${noPueden.size ? ', sin contar a quienes marcaste como «no puede»' : ''}).`
+        `Este evento requiere ${requeridos} ${requeridos === 1 ? uno : varios} (${regla}): no puedes asignar más (enviaste ${queCuentan.length}${noPueden.size ? ', sin contar a quienes marcaste como «no puede»' : ''}).`
       );
     }
 
     if (datos.ids.length > 0) {
-      // Todos deben existir, estar activos y ser meseros. FOR UPDATE y en orden de id: quien asigna al mismo mesero a
-      // otro evento (o lo elimina) espera a que esto termine, así dos asignaciones a la vez no lo cruzan.
+      // Todos deben existir, estar activos y ser de este rol. FOR UPDATE y en orden de id: quien asigna a la misma persona a
+      // otro evento (o la elimina) espera a que esto termine, así dos asignaciones a la vez no la cruzan.
       const { rows: validos } = await cliente.query(
-        `SELECT id FROM personal WHERE id = ANY($1::int[]) AND activo = true AND rol = 'mesero' ORDER BY id FOR UPDATE`,
-        [datos.ids]
+        'SELECT id FROM personal WHERE id = ANY($1::int[]) AND activo = true AND rol = $2 ORDER BY id FOR UPDATE',
+        [datos.ids, rol]
       );
       const existentes = new Set(validos.map((v) => v.id));
       const invalidos = datos.ids.filter((x) => !existentes.has(x));
       if (invalidos.length > 0) {
         await cliente.query('ROLLBACK');
-        return datosInvalidos(res, `Uno o más meseros no son válidos o están inactivos (ids: ${invalidos.join(', ')}).`);
+        return datosInvalidos(res, `Uno o más ${varios} no son válidos o están inactivos (ids: ${invalidos.join(', ')}).`);
       }
 
       // CRUCES y «NO PUEDE» (RN-21): ninguno puede estar en otro evento que se cruce con este, ni haber marcado «no puede»
@@ -279,38 +293,45 @@ const asignarMeseros = async (req, res) => {
       }
     }
 
-    // Sincronización exacta: se quitan los que ya no vienen (borrado físico, RF-38: sin historial de asignaciones) y se
-    // agregan los nuevos «por_confirmar». Los que ya estaban no se tocan: conservan su estado.
-    await cliente.query('DELETE FROM evento_personal WHERE evento_id = $1 AND NOT (personal_id = ANY($2::int[]))', [id, datos.ids]);
+    // Sincronización exacta: se quitan los de este rol que ya no vienen (borrado físico, RF-38: sin historial de asignaciones)
+    // y se agregan los nuevos «por_confirmar». Los que ya estaban no se tocan: conservan su estado. Las asignaciones del
+    // OTRO rol no se borran: guardar los meseros no quita a los cocineros, ni al revés.
+    await cliente.query(
+      `DELETE FROM evento_personal
+       WHERE evento_id = $1 AND NOT (personal_id = ANY($2::int[])) AND personal_id IN (SELECT id FROM personal WHERE rol = $3)`,
+      [id, datos.ids, rol]
+    );
     await cliente.query(
       `INSERT INTO evento_personal (evento_id, personal_id, estado) SELECT $1, unnest($2::int[]), $3 ON CONFLICT (evento_id, personal_id) DO NOTHING`,
       [id, datos.ids, ESTADO_POR_DEFECTO]
     );
-    const respuesta = await armarAsignacion(cliente, id, evento.asistentes);
+    const respuesta = await armarAsignacion(cliente, id, evento.asistentes, rol);
     try {
       const { calcularRecursosEvento, sincronizarTablaBalance } = require('./balanceController');
       const calculados = await calcularRecursosEvento(cliente, id);
       await sincronizarTablaBalance(cliente, id, calculados, false);
     } catch (eBalance) {
-      console.warn('Advertencia al sincronizar balance en asignacion de meseros:', eBalance.message);
+      console.warn(`Advertencia al sincronizar balance en asignacion de ${varios}:`, eBalance.message);
     }
     await cliente.query('COMMIT');
     res.json(respuesta);
   } catch (error) {
     await cliente.query('ROLLBACK').catch(() => {});
-    console.error('Error al asignar meseros a un evento (HU-28):', error);
-    res.status(500).json({ error: 'Error al asignar los meseros al evento' });
+    console.error(`Error al asignar ${varios} a un evento (HU-28, HU-56):`, error);
+    res.status(500).json({ error: `Error al asignar los ${varios} al evento` });
   } finally {
     cliente.release();
   }
 };
 
-// PATCH /api/eventos/:id/meseros/:personalId/estado  { estado }  (también /staff/:personalId/status con { status })
-const cambiarEstadoAsignacion = async (req, res) => {
+// PATCH /api/eventos/:id/meseros|cocineros/:personalId/estado  { estado }  (también /staff/:personalId/status con { status })
+// `rol` null (la ruta /staff) sirve para cualquiera: el rol se toma de la persona asignada.
+const cambiarEstado = (rol = null) => async (req, res) => {
+  const quien = rol ? ROLES_ASIGNABLES[rol].uno : 'personal';
   const id = idDeRuta(req.params.id);
   const personalId = idDeRuta(req.params.personalId);
   if (id === null) return datosInvalidos(res, 'El identificador del evento no es válido.');
-  if (personalId === null) return datosInvalidos(res, 'El identificador del mesero no es válido.');
+  if (personalId === null) return datosInvalidos(res, `El identificador del ${quien} no es válido.`);
   const datos = validarEstado(req.body);
   if (datos.error) return datosInvalidos(res, datos.error);
 
@@ -322,32 +343,34 @@ const cambiarEstadoAsignacion = async (req, res) => {
       await cliente.query('ROLLBACK');
       return res.status(404).json({ error: 'Evento no encontrado' });
     }
-    // La asignación debe existir (y el mesero seguir activo). Se bloquea al mesero igual que al asignar.
+    // La asignación debe existir (y la persona seguir activa). Se bloquea a la persona igual que al asignar.
     const { rows } = await cliente.query(
-      `SELECT ep.estado, p.nombre_completo
+      `SELECT ep.estado, p.nombre_completo, p.rol
        FROM evento_personal ep JOIN personal p ON p.id = ep.personal_id
-       WHERE ep.evento_id = $1 AND ep.personal_id = $2 AND p.activo = true AND p.rol = 'mesero'
+       WHERE ep.evento_id = $1 AND ep.personal_id = $2 AND p.activo = true AND ($3::text IS NULL OR p.rol = $3)
        FOR UPDATE OF ep, p`,
-      [id, personalId]
+      [id, personalId, rol]
     );
     if (rows.length === 0) {
       await cliente.query('ROLLBACK');
-      return res.status(404).json({ error: 'Asignación no encontrada', detalle: 'Ese mesero no está asignado a este evento.' });
+      const detalle = rol ? `Ese ${quien} no está asignado a este evento.` : 'Esa persona no está asignada a este evento.';
+      return res.status(404).json({ error: 'Asignación no encontrada', detalle });
     }
     if (ESTADOS_CERRADOS.includes(evento.estado)) {
       await cliente.query('ROLLBACK');
       return res.status(409).json({ error: 'Conflicto', detalle: `No se puede cambiar el estado del personal de un evento ${evento.estado}.` });
     }
 
-    const { estado: anterior, nombre_completo: nombre } = rows[0];
+    const { estado: anterior, nombre_completo: nombre, rol: rolPersona = rol || 'mesero' } = rows[0];
+    const { uno, varios } = ROLES_ASIGNABLES[rolPersona];
     // Si vuelve a contar (de «no puede» a «por confirmar»/«confirmado») debe caber en el tope y no cruzarse con otro evento
     if (anterior === ESTADO_NO_CUENTA && datos.estado !== ESTADO_NO_CUENTA) {
-      const actual = await armarAsignacion(cliente, id, evento.asistentes);
-      if (actual.total_utiles + 1 > actual.meseros_requeridos) {
+      const actual = await armarAsignacion(cliente, id, evento.asistentes, rolPersona);
+      if (actual.total_utiles + 1 > actual.requeridos) {
         await cliente.query('ROLLBACK');
         return datosInvalidos(
           res,
-          `Este evento requiere ${actual.meseros_requeridos} ${actual.meseros_requeridos === 1 ? 'mesero' : 'meseros'} y ya hay ${actual.total_utiles} que cuentan: ${nombre} no puede volver a contar sin quitar antes a otro.`
+          `Este evento requiere ${actual.requeridos} ${actual.requeridos === 1 ? uno : varios} y ya hay ${actual.total_utiles} que cuentan: ${nombre} no puede volver a contar sin quitar antes a otro.`
         );
       }
       const conflictos = await conflictosDeCruce(cliente, id, [personalId]);
@@ -359,19 +382,20 @@ const cambiarEstadoAsignacion = async (req, res) => {
     }
 
     await cliente.query('UPDATE evento_personal SET estado = $3 WHERE evento_id = $1 AND personal_id = $2', [id, personalId, datos.estado]);
-    const asignacion = await armarAsignacion(cliente, id, evento.asistentes);
+    const asignacion = await armarAsignacion(cliente, id, evento.asistentes, rolPersona);
     try {
       const { calcularRecursosEvento, sincronizarTablaBalance } = require('./balanceController');
       const calculados = await calcularRecursosEvento(cliente, id);
       await sincronizarTablaBalance(cliente, id, calculados, false);
     } catch (eBalance) {
-      console.warn('Advertencia al sincronizar balance en cambio de estado de mesero:', eBalance.message);
+      console.warn(`Advertencia al sincronizar balance en cambio de estado de ${uno}:`, eBalance.message);
     }
     await cliente.query('COMMIT');
     res.json({
       evento_id: id,
       personal_id: personalId,
       nombre_completo: nombre,
+      rol: rolPersona,
       estado: datos.estado,
       event_id: id,
       staff_id: personalId,
@@ -381,11 +405,26 @@ const cambiarEstadoAsignacion = async (req, res) => {
     });
   } catch (error) {
     await cliente.query('ROLLBACK').catch(() => {});
-    console.error('Error al cambiar el estado de una asignación (HU-29):', error);
+    console.error('Error al cambiar el estado de una asignación (HU-29, HU-56):', error);
     res.status(500).json({ error: 'Error al cambiar el estado de la asignación' });
   } finally {
     cliente.release();
   }
 };
 
-module.exports = { armarAsignacion, listarMeserosDelEvento, listarMeserosDisponibles, asignarMeseros, cambiarEstadoAsignacion, listarChecklistMeseros };
+module.exports = {
+  armarAsignacion,
+  listarChecklistMeseros,
+  // Meseros (HU-28, HU-29)
+  listarMeserosDelEvento: listarDelEvento('mesero'),
+  listarMeserosDisponibles: listarDisponibles('mesero'),
+  asignarMeseros: asignar('mesero'),
+  cambiarEstadoMesero: cambiarEstado('mesero'),
+  // Cocineros (HU-56)
+  listarCocinerosDelEvento: listarDelEvento('cocinero'),
+  listarCocinerosDisponibles: listarDisponibles('cocinero'),
+  asignarCocineros: asignar('cocinero'),
+  cambiarEstadoCocinero: cambiarEstado('cocinero'),
+  // Cualquiera de los dos (ruta /staff/:personalId/status)
+  cambiarEstadoPersonal: cambiarEstado()
+};

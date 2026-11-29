@@ -1,7 +1,8 @@
 /**
  * Llamadas a la API de eventos: listar, ver el detalle y registrar.
  */
-import type { AsignacionMeseros, CambioEstadoMesero, ComprasCocteles, ComprasIngredientes, EstadoEvento, EstadoMesero, CrearEventoResponse, EventStaffDeviationResponse, MeserosDisponibles, EventoDetalle, EventoListado, NuevoEvento } from '@/types/evento'
+import type { AsignacionPersonal, CambioEstadoAsignacion, ComprasCocteles, ComprasIngredientes, EstadoEvento, EstadoPersonaAsignada, CrearEventoResponse, EventStaffDeviationResponse, PersonalDisponible, EventoDetalle, EventoListado, NuevoEvento } from '@/types/evento'
+import type { RolPersonal } from '@/types/personal'
 import { apiRequest } from './api'
 
 export const eventosService = {
@@ -23,19 +24,19 @@ export const eventosService = {
     return apiRequest<ComprasCocteles>('/eventos/calcular-compras-cocteles', { method: 'POST', body: { asistentes, productos } })
   },
 
-  // HU-28: los meseros registrados frente a un evento (cuáles ya están asignados y cuáles están ocupados en otro evento)
-  meserosDisponibles(eventoId: number) {
-    return apiRequest<MeserosDisponibles>(`/eventos/${eventoId}/meseros/disponibles`)
+  // HU-28 y HU-56: el personal registrado de un rol frente a un evento (quién ya está asignado y quién está ocupado en otro)
+  personalDisponible(eventoId: number, rol: RolPersonal) {
+    return apiRequest<PersonalDisponible>(`/eventos/${eventoId}/${rol}s/disponibles`)
   },
 
-  // HU-29: cambia el estado de UNA asignación (por confirmar, confirmado o no puede)
-  cambiarEstadoMesero(eventoId: number, personalId: number, estado: EstadoMesero) {
-    return apiRequest<CambioEstadoMesero>(`/eventos/${eventoId}/meseros/${personalId}/estado`, { method: 'PATCH', body: { estado } })
+  // HU-29 y HU-56: cambia el estado de UNA asignación (por confirmar, confirmado o no puede)
+  cambiarEstadoAsignacion(eventoId: number, rol: RolPersonal, personalId: number, estado: EstadoPersonaAsignada) {
+    return apiRequest<CambioEstadoAsignacion>(`/eventos/${eventoId}/${rol}s/${personalId}/estado`, { method: 'PATCH', body: { estado } })
   },
 
-  // HU-28: sincroniza los meseros del evento con la lista enviada (quita a los que no vienen, agrega a los nuevos)
-  asignarMeseros(eventoId: number, personalIds: number[]) {
-    return apiRequest<AsignacionMeseros>(`/eventos/${eventoId}/meseros`, { method: 'PUT', body: { personal_ids: personalIds } })
+  // HU-28 y HU-56: sincroniza el personal de ese rol con la lista enviada (quita a los que no vienen, agrega a los nuevos)
+  asignarPersonal(eventoId: number, rol: RolPersonal, personalIds: number[]) {
+    return apiRequest<AsignacionPersonal>(`/eventos/${eventoId}/${rol}s`, { method: 'PUT', body: { personal_ids: personalIds } })
   },
 
   // HU-25 (RF-32): alerta y balance de desviaciones de personal frente al estándar calculado

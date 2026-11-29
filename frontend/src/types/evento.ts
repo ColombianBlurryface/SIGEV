@@ -177,16 +177,16 @@ export interface ResumenPresupuesto {
   costo_total_estimado: number
 }
 
-// HU-28 (RF-35): meseros asignados al evento y cuántos faltan o sobran frente a los requeridos (HU-21)
-export interface MeseroAsignado {
+// HU-28 (RF-35) y HU-56 (RF-63): el personal de un rol (meseros o cocineros) asignado al evento
+export interface PersonaAsignada {
   id: number
   nombre_completo: string
   contacto: string
-  // HU-29 (RF-36): estado de la asignación de este mesero al evento
-  estado: EstadoMesero
+  // HU-29 (RF-36): estado de la asignación de esta persona al evento
+  estado: EstadoPersonaAsignada
 }
 
-export type EstadoMesero = 'por_confirmar' | 'confirmado' | 'no_puede'
+export type EstadoPersonaAsignada = 'por_confirmar' | 'confirmado' | 'no_puede'
 
 export type EstadoAsignacion = 'completo' | 'deficit' | 'excedente'
 
@@ -231,46 +231,49 @@ export interface EventStaffDeviationResponse {
   alerta_meseros?: AlertaPersonal
 }
 
-export interface AsignacionMeseros {
+// Asignación de un rol: cuántos faltan o sobran frente a los requeridos (1 mesero por cada 20; 2 cocineros por cada 25)
+export interface AsignacionPersonal {
   evento_id: number
+  rol: 'mesero' | 'cocinero'
   // Todos los asignados (incluye a quienes «no pueden»); total_utiles es el que cuenta para el estándar (HU-25)
   total_asignados: number
   total_utiles: number
   por_confirmar: number
   confirmados: number
   no_pueden: number
-  meseros_requeridos: number
+  requeridos: number
   diferencia: number
   deficit: number
   excedente: number
   estado: EstadoAsignacion
   alerta_personal?: AlertaPersonal
   desviaciones_personal?: EventStaffDeviationResponse
-  meseros_asignados: MeseroAsignado[]
+  asignados: PersonaAsignada[]
 }
 
-// Un mesero registrado frente a UN evento: si ya está asignado y si está ocupado en otro evento que se cruza (HU-28)
-export interface MeseroCandidato extends Omit<MeseroAsignado, 'estado'> {
+// Una persona registrada frente a UN evento: si ya está asignada y si está ocupada en otro evento que se cruza (HU-28, HU-56)
+export interface CandidatoPersonal extends Omit<PersonaAsignada, 'estado'> {
   asignado: boolean
-  estado: EstadoMesero | null
+  estado: EstadoPersonaAsignada | null
   // Por qué no se puede asignar a este evento: «cruce» (está en otro evento que se pisa en el tiempo) o «no_puede» (marcó «no puede»
   // en otro evento de esta misma fecha: ese día no está disponible; en las demás fechas sí)
   ocupado_en: { evento_id: number; nombre_evento: string; fecha: string; horario: string; motivo: 'cruce' | 'no_puede' }[]
 }
 
-// HU-29: respuesta de cambiar el estado de una asignación
-export interface CambioEstadoMesero {
+// HU-29 y HU-56: respuesta de cambiar el estado de una asignación
+export interface CambioEstadoAsignacion {
   evento_id: number
   personal_id: number
   nombre_completo: string
-  estado: EstadoMesero
-  asignacion: AsignacionMeseros
+  rol: 'mesero' | 'cocinero'
+  estado: EstadoPersonaAsignada
+  asignacion: AsignacionPersonal
 }
 
-export interface MeserosDisponibles {
+export interface PersonalDisponible {
   evento_id: number
-  meseros_requeridos: number
-  meseros: MeseroCandidato[]
+  requeridos: number
+  candidatos: CandidatoPersonal[]
 }
 
 export interface EventoDetalle extends EventoListado {
@@ -281,7 +284,8 @@ export interface EventoDetalle extends EventoListado {
   // HU-47: ingredientes a comprar, calculados por el backend al consultar el evento
   compras_ingredientes: ComprasIngredientes
   compras_cocteles?: ComprasCocteles
-  asignacion_meseros: AsignacionMeseros
+  asignacion_meseros: AsignacionPersonal
+  asignacion_cocineros: AsignacionPersonal
   desviaciones_personal?: EventStaffDeviationResponse
   productos_calculados: ProductoCalculado[]
   servicios_adicionales: ServicioAdicional[]
