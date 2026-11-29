@@ -211,7 +211,7 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 
 > Requiere la tabla `personal` (SQL en `docs/sql-hu-26-personal.sql` para QA y producción).
 
-- [ ] 🤖👀 **Menú → «Personal»** abre la pantalla con el formulario «Registrar mesero» (nombre completo y datos de contacto) y el listado de meseros.
+- [ ] 🤖👀 **Menú → «Personal»** abre la pantalla con el formulario «Registrar personal» (rol, nombre completo y datos de contacto) y el listado del personal.
 - [ ] 🤖👀 **Escenario 1:** «Carlos Rodríguez» con contacto «3001234567» queda registrado («quedó registrado como mesero»), aparece en el listado con su contacto y el formulario se limpia. La API responde 201 con el id, rol `mesero` y activo.
 - [ ] 🤖 **Escenario 2:** el listado (`GET /api/personal`) devuelve un arreglo con nombre y contacto de los meseros registrados, solo los activos y ordenados por nombre.
 - [ ] 🤖👀 **Escenario 3:** sin contacto no se registra: en pantalla «El contacto es obligatorio» junto al campo; por la API, 400 diciendo que el contacto es obligatorio.
@@ -223,9 +223,24 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 ### HU-27 · Eliminar meseros (RF-34)
 
 - [ ] 🤖👀 **Escenario 1:** en «Personal», cada mesero tiene un botón de papelera («Eliminar a …»). Al pulsarlo pide confirmación en la misma fila; «Cancelar» no elimina nada y «Sí, eliminar» lo quita del listado, avisa («… fue eliminado y ya no aparece en el listado») y actualiza el conteo. La API responde **204** sin cuerpo.
-- [ ] 🤖 **Escenario 2:** eliminar un mesero que no existe (o que ya se eliminó) da **404** con «El mesero con ID … no existe o ya fue eliminado». En pantalla, si otra persona ya lo eliminó, avisa «ya no existe o ya había sido eliminado» y actualiza el listado, sin error.
+- [ ] 🤖 **Escenario 2:** eliminar un mesero que no existe (o que ya se eliminó) da **404** con «El registro de personal con ID … no existe o ya fue eliminado». En pantalla, si otra persona ya lo eliminó, avisa «ya no existe o ya había sido eliminado» y actualiza el listado, sin error.
 - [ ] 🤖👀 **Escenario 3 · no se modifica:** no hay ningún botón o enlace para editar a un mesero. Por la API, `PUT` y `PATCH` sobre `/api/personal/:id` dan **405** (cabecera `Allow: DELETE`) y no cambian nada.
 - [ ] 🤖 **Borrado lógico:** el eliminado deja de listarse pero se puede volver a registrar con los mismos datos (así se corrige un error). Un id inválido (`abc`, `0`, `-1`, `1.5`, gigante) da 400; sin sesión, 401. 10 eliminaciones simultáneas del mismo mesero: un 204 y nueve 404, ninguna 500.
+
+
+### HU-55 · Registrar y eliminar cocineros (RF-62)
+
+> **Sin SQL nuevo:** la tabla `personal` de HU-26 ya admite el rol `cocinero`.
+
+- [ ] 🤖👀 **Pantalla de todo el personal:** el formulario y su botón dicen «Registrar personal», y el subtítulo indica el total y cuántos hay de cada rol (por ejemplo «10 personas registradas: 7 meseros y 3 cocineros», en singular cuando hay uno).
+- [ ] 🤖👀 **Elegir el rol:** al agregar se elige entre **Mesero** y **Cocinero** (empieza en Mesero y se conserva para registrar a varios seguidos). Hay **una sola lista** y cada registro muestra la etiqueta de su rol, también en celular.
+- [ ] 🤖👀 **Mismas validaciones que un mesero:** nombre obligatorio y solo letras; un contacto (teléfono de 7 dígitos o más, o correo) de máximo 15 caracteres.
+- [ ] 🤖👀 **Filtros:** debajo del buscador, «Todos», «Mesero» y «Cocinero» con su cantidad; filtran la lista y se combinan con el buscador (las cantidades no cambian al buscar).
+- [ ] 🤖👀 **Repetidos:** el mismo cocinero activo (mismo nombre y contacto) se rechaza con «Ya hay un cocinero activo con ese nombre y ese contacto».
+- [ ] 🤖👀 **Eliminar:** un cocinero se elimina con confirmación, igual que un mesero; **no hay opción de modificar** sus datos (`PUT`/`PATCH` dan 405). Se puede volver a registrar.
+- [ ] 🤖 Un cocinero **no** aparece al asignar meseros a un evento y la API rechaza asignarlo como mesero.
+- [ ] 👀 La misma persona (mismo nombre y contacto) **sí** puede estar como mesero y como cocinero a la vez: la regla de repetidos es por rol. Confirmar con el PO si está bien.
+- [ ] 👀 Probado primero en QA y después en producción.
 
 
 ### HU-28 · Asignar meseros a un evento (RF-35)

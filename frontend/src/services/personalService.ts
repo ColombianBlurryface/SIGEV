@@ -1,6 +1,6 @@
 /**
- * Llamadas a la API del personal de servicio: registrar y listar (HU-26 · RF-33) y eliminar (HU-27 · RF-34) meseros.
- * No hay «editar»: los datos de un mesero no se modifican; si hubo un error, se elimina y se registra de nuevo.
+ * Llamadas a la API del personal (meseros y cocineros): registrar y listar (HU-26 · RF-33, HU-55 · RF-62) y eliminar
+ * (HU-27 · RF-34). No hay «editar»: los datos del personal no se modifican; si hubo un error, se elimina y se registra de nuevo.
  */
 import type { DatosPersonal, Personal, RolPersonal } from '@/types/personal'
 import { apiRequest } from './api'
@@ -15,7 +15,7 @@ export const personalService = {
     return apiRequest<Personal>('/personal', { method: 'POST', body: datos })
   },
 
-  // Borrado lógico: el mesero deja de aparecer en el listado (responde 204, sin cuerpo)
+  // Borrado lógico: la persona deja de aparecer en el listado (responde 204, sin cuerpo)
   eliminar(id: number) {
     return apiRequest<null>(`/personal/${id}`, { method: 'DELETE' })
   },

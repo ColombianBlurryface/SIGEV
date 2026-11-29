@@ -65,9 +65,9 @@ test('el nombre admite máximo 150 caracteres', () => {
   assert.match(validarPersonal(mesero({ nombre_completo: 'a'.repeat(NOMBRE_MAX + 1) })).error, /de 2 a 150 caracteres/);
 });
 
-test('el rol es mesero por defecto; se acepta WAITER, mayúsculas y espacios; cualquier otro se rechaza', () => {
+test('el rol es mesero por defecto; se acepta WAITER, mayúsculas y espacios; fuera de mesero y cocinero se rechaza', () => {
   for (const bueno of [undefined, null, 'mesero', 'MESERO', ' Mesero ', 'WAITER', 'waiter']) assert.equal(validarPersonal(mesero({ rol: bueno })).rol, 'mesero', String(bueno));
-  for (const malo of ['cocinero', 'COOK', 'admin', '', 5, {}, []]) assert.match(validarPersonal(mesero({ rol: malo })).error ?? '', /rol debe ser/, JSON.stringify(malo));
+  for (const malo of ['COOK', 'admin', '', 5, {}, []]) assert.match(validarPersonal(mesero({ rol: malo })).error ?? '', /rol debe ser/, JSON.stringify(malo));
   assert.equal(normalizarRol('WAITER'), 'mesero'); assert.equal(normalizarRol('x'), null); assert.equal(normalizarRol(null), null);
 });
 

@@ -1,8 +1,18 @@
 /**
- * Reglas del registro de meseros (HU-26 · RF-33). Deben coincidir con backend/src/config/reglasRegistroPersonal.js.
- * Un mesero lleva su nombre completo (solo letras) y UN contacto de máximo 15 caracteres que traiga de verdad un
+ * Reglas del registro de personal: meseros (HU-26 · RF-33) y cocineros (HU-55 · RF-62). Deben coincidir con
+ * backend/src/config/reglasRegistroPersonal.js. Una persona (de cualquiera de los dos roles) lleva su nombre completo (solo letras) y UN contacto de máximo 15 caracteres que traiga de verdad un
  * teléfono (mínimo 7 dígitos) o un correo.
  */
+import type { RolPersonal } from '@/types/personal'
+
+/** Los roles del personal, en el orden en que se muestran (al registrar y en los filtros) */
+export const ROLES_PERSONAL: { valor: RolPersonal; etiqueta: string; plural: string }[] = [
+  { valor: 'mesero', etiqueta: 'Mesero', plural: 'meseros' },
+  { valor: 'cocinero', etiqueta: 'Cocinero', plural: 'cocineros' },
+]
+
+export const etiquetaRol = (rol: RolPersonal) => ROLES_PERSONAL.find((r) => r.valor === rol)?.etiqueta ?? rol
+
 export const NOMBRE_MIN = 2
 export const NOMBRE_MAX = 150
 export const CONTACTO_MAX = 15 // un teléfono o un correo corto (decisión del PO)

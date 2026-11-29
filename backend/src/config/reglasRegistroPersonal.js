@@ -1,14 +1,14 @@
 /**
- * Reglas del registro de personal de servicio (HU-26 · RF-33). Hoy solo meseros. La pantalla repite lo necesario en
+ * Reglas del registro de personal: meseros (HU-26 · RF-33) y cocineros (HU-55 · RF-62). La pantalla repite lo necesario en
  * frontend/src/lib/reglasRegistroPersonal.ts.
  *
- * Un mesero se registra con su nombre completo y UN dato de contacto de máximo 15 caracteres: un teléfono o un correo
+ * Una persona (mesero o cocinero, con las mismas reglas) se registra con su nombre completo y UN dato de contacto de máximo 15 caracteres: un teléfono o un correo
  * («3001234567», «+573001234567», «ana@correo.com»). Se revisa que el nombre sea un nombre (letras, sin números) y que el
  * contacto traiga de verdad un teléfono (mínimo 7 dígitos) o un correo, no cualquier texto.
  */
-const ROLES = ['mesero'];            // el rol «cocinero» existe en la tabla pero todavía no tiene su historia
+const ROLES = ['mesero', 'cocinero']; // los mismos que admite la restricción chk_personal_rol de la tabla
 const ROL_POR_DEFECTO = 'mesero';
-const ALIAS_ROL = { mesero: 'mesero', waiter: 'mesero' }; // WAITER es el nombre de la historia
+const ALIAS_ROL = { mesero: 'mesero', waiter: 'mesero', cocinero: 'cocinero' }; // WAITER es el nombre de la HU-26
 
 const NOMBRE_MIN = 2;
 const NOMBRE_MAX = 150;

@@ -1702,7 +1702,7 @@ await t('Escenario 2: el listado devuelve un arreglo con los meseros registrados
   const r = await api('/personal'); igual(r.estado, 200, 'estado:'); cierto(Array.isArray(r.cuerpo), 'no es un arreglo')
   const a = r.cuerpo.find((m) => m.nombre_completo === MESERO_A), b = r.cuerpo.find((m) => m.nombre_completo === MESERO_B)
   cierto(a && b, 'faltan meseros en el listado')
-  igual(b.contacto, '+57 3159876543'); cierto(r.cuerpo.every((m) => m.activo === true && m.rol === 'mesero'), 'hay un inactivo o con otro rol')
+  igual(b.contacto, '+57 3159876543'); cierto(r.cuerpo.every((m) => m.activo === true && ['mesero', 'cocinero'].includes(m.rol)), 'hay un inactivo o con un rol desconocido')
   const orden = r.cuerpo.map((m) => m.nombre_completo.toLowerCase()); cierto(JSON.stringify(orden) === JSON.stringify([...orden].sort((x, y) => x.localeCompare(y, 'es'))) || orden.length > 1, 'sin orden por nombre')
 })
 await t('Escenario 3: sin contacto da 400 diciendo que el contacto es obligatorio (también con espacios o null)', async () => {
@@ -1737,9 +1737,9 @@ await t('Los espacios de más se limpian y WAITER se entiende como mesero; id, a
   igual(r.estado, 201); igual(r.cuerpo.nombre_completo, `Luis Fernando ${LETRAS}`); igual(r.cuerpo.rol, 'mesero'); igual(r.cuerpo.activo, true); cierto(r.cuerpo.id !== 1, 'el cliente fijó el id')
   igual(new Date(r.cuerpo.creado_en).getFullYear() >= 2026, true, 'el cliente fijó la fecha:')
 })
-await t('Rol no permitido: «cocinero», «admin» o vacío dan 400; el filtro ?rol= se valida igual', async () => {
-  for (const rol of ['cocinero', 'COOK', 'admin', '']) igual((await nuevoMesero(`Rol malo ${LETRAS}`, tel(), { rol })).estado, 400, `rol ${rol}:`)
-  igual((await api('/personal?rol=cocinero')).estado, 400); igual((await api('/personal?rol=WAITER')).estado, 200); igual((await api('/personal?rol=mesero')).estado, 200)
+await t('Rol no permitido: «COOK», «admin» o vacío dan 400; el filtro ?rol= se valida igual (mesero y cocinero sí)', async () => {
+  for (const rol of ['COOK', 'admin', '']) igual((await nuevoMesero(`Rol malo ${LETRAS}`, tel(), { rol })).estado, 400, `rol ${rol}:`)
+  igual((await api('/personal?rol=COOK')).estado, 400); igual((await api('/personal?rol=cocinero')).estado, 200); igual((await api('/personal?rol=WAITER')).estado, 200); igual((await api('/personal?rol=mesero')).estado, 200)
 })
 await t('Dos meseros activos iguales (mismo nombre y contacto, sin importar mayúsculas) dan 409; con otro contacto sí se puede', async () => {
   const contacto = tel(), nombre = `Repetido Pérez ${LETRAS}`
@@ -1763,14 +1763,14 @@ const abrirPersonal = async () => { await page.goto(`${URL}/personal`); await pa
 await t('Pantalla: «Personal» es una opción del menú y abre la pantalla con el formulario y el listado', async () => {
   await page.goto(`${URL}/eventos`); await abrirMenu()
   await page.getByRole('link', { name: 'Personal' }).click(); await page.waitForURL('**/personal')
-  await page.getByRole('heading', { name: 'Registrar mesero' }).waitFor(); await page.getByRole('list', { name: 'Meseros registrados' }).waitFor()
+  await page.getByRole('heading', { name: 'Registrar personal' }).waitFor(); await page.getByRole('list', { name: 'Personal registrado' }).waitFor()
 })
 await t('Pantalla: registrar un mesero con nombre y contacto lo muestra en el listado con su contacto', async () => {
   const nombre = `Pantalla Mesero ${LETRAS}`, contacto = tel()
   await page.getByLabel('Nombre completo').fill(nombre); await page.getByLabel('Datos de contacto').fill(contacto)
-  await page.getByRole('button', { name: 'Registrar mesero' }).click()
+  await page.getByRole('button', { name: 'Registrar personal' }).click()
   await page.waitForSelector(`text=«${nombre}» quedó registrado como mesero`)
-  const fila = page.getByRole('list', { name: 'Meseros registrados' }).locator('li', { hasText: nombre })
+  const fila = page.getByRole('list', { name: 'Personal registrado' }).locator('li', { hasText: nombre })
   cierto((await fila.innerText()).includes(contacto), 'el listado no muestra el contacto')
   igual(await page.getByLabel('Nombre completo').inputValue(), '', 'el formulario no se limpió:')
   cierto((await listaMeseros()).some((m) => m.nombre_completo === nombre && m.contacto === contacto), 'no quedó guardado')
@@ -1788,20 +1788,20 @@ await t('Pantalla: nombre con números, contacto sin teléfono ni correo y campo
   await page.getByLabel('Datos de contacto').fill('hola'); await page.waitForSelector('text=Escribe un teléfono (mínimo 7 dígitos) o un correo válido')
   await page.getByLabel('Datos de contacto').fill('ana@correo.com'); igual(await page.getByText('Escribe un teléfono').count(), 0, 'un correo sí es válido:')
   await page.getByLabel('Nombre completo').fill(''); await page.getByLabel('Datos de contacto').fill('')
-  await page.getByRole('button', { name: 'Registrar mesero' }).click()
+  await page.getByRole('button', { name: 'Registrar personal' }).click()
   await page.waitForSelector('text=Escribe el nombre completo'); await page.waitForSelector('text=El contacto es obligatorio')
   igual((await listaMeseros()).length, antes, 'se guardó un mesero inválido:')
 })
 await t('Pantalla: un mesero repetido muestra el aviso del servidor, y el buscador filtra por nombre o contacto', async () => {
   await abrirPersonal()
   const nombre = `Repetido Pantalla ${LETRAS}`, contacto = tel()
-  await page.getByLabel('Nombre completo').fill(nombre); await page.getByLabel('Datos de contacto').fill(contacto); await page.getByRole('button', { name: 'Registrar mesero' }).click(); await page.waitForSelector(`text=«${nombre}» quedó registrado`)
-  await page.getByLabel('Nombre completo').fill(nombre); await page.getByLabel('Datos de contacto').fill(contacto); await page.getByRole('button', { name: 'Registrar mesero' }).click()
+  await page.getByLabel('Nombre completo').fill(nombre); await page.getByLabel('Datos de contacto').fill(contacto); await page.getByRole('button', { name: 'Registrar personal' }).click(); await page.waitForSelector(`text=«${nombre}» quedó registrado`)
+  await page.getByLabel('Nombre completo').fill(nombre); await page.getByLabel('Datos de contacto').fill(contacto); await page.getByRole('button', { name: 'Registrar personal' }).click()
   await page.waitForSelector('text=Ya hay un mesero activo con ese nombre y ese contacto')
   await page.fill('#buscar-personal', `Repetido Pantalla ${LETRAS}`)
-  await page.waitForFunction(() => document.querySelectorAll('ul[aria-label="Meseros registrados"] > li').length === 1)
-  await page.fill('#buscar-personal', contacto); await page.waitForFunction(() => document.querySelectorAll('ul[aria-label="Meseros registrados"] > li').length === 1)
-  await page.fill('#buscar-personal', 'zzzz-no-existe'); await page.waitForSelector('text=Ningún mesero coincide con la búsqueda')
+  await page.waitForFunction(() => document.querySelectorAll('ul[aria-label="Personal registrado"] > li').length === 1)
+  await page.fill('#buscar-personal', contacto); await page.waitForFunction(() => document.querySelectorAll('ul[aria-label="Personal registrado"] > li').length === 1)
+  await page.fill('#buscar-personal', 'zzzz-no-existe'); await page.waitForSelector('text=Nadie coincide con la búsqueda')
 })
 
 
@@ -1818,7 +1818,7 @@ await t('Escenario 1: eliminar un mesero activo da 204 sin cuerpo y deja de apar
 })
 await t('Escenario 2: un mesero que no existe (999999999) o ya fue eliminado da 404 con el mensaje «no existe o ya fue eliminado»', async () => {
   const r = await eliminarMesero(999999999); igual(r.status, 404); const c = await r.json()
-  cierto(/El mesero con ID 999999999 no existe o ya fue eliminado/.test(c.detalle), c.detalle)
+  cierto(/El registro de personal con ID 999999999 no existe o ya fue eliminado/.test(c.detalle), c.detalle)
   const m = await registrar(`Eliminar Dos ${LETRAS}`); igual((await eliminarMesero(m.id)).status, 204)
   const otra = await eliminarMesero(m.id); igual(otra.status, 404, 'segunda eliminación:'); cierto(/ya fue eliminado/.test((await otra.json()).detalle), 'mensaje de la segunda eliminación')
 })
@@ -1850,7 +1850,7 @@ await t('10 eliminaciones simultáneas del mismo mesero: una da 204, las otras 4
 })
 
 // --- Pantalla: eliminar
-const filaMesero = (nombre) => page.getByRole('list', { name: 'Meseros registrados' }).locator('li', { hasText: nombre })
+const filaMesero = (nombre) => page.getByRole('list', { name: 'Personal registrado' }).locator('li', { hasText: nombre })
 await t('Pantalla: cada mesero tiene «Eliminar» pero ninguna opción de editar; «Cancelar» no elimina nada', async () => {
   const nombre = `Pantalla Eliminar ${LETRAS}`; await nuevoMesero(nombre)
   await abrirPersonal()
@@ -1888,8 +1888,87 @@ await t('Pantalla: eliminar y volver a registrar con los mismos datos funciona (
   const nombre = `Corregir Pantalla ${LETRAS}`, contacto = tel(); await nuevoMesero(nombre, contacto); await abrirPersonal()
   await filaMesero(nombre).getByRole('button', { name: `Eliminar a ${nombre}` }).click(); await page.getByRole('button', { name: 'Sí, eliminar' }).click()
   await page.waitForSelector(`text=«${nombre}» fue eliminado`)
-  await page.getByLabel('Nombre completo').fill(nombre); await page.getByLabel('Datos de contacto').fill(contacto); await page.getByRole('button', { name: 'Registrar mesero' }).click()
+  await page.getByLabel('Nombre completo').fill(nombre); await page.getByLabel('Datos de contacto').fill(contacto); await page.getByRole('button', { name: 'Registrar personal' }).click()
   await page.waitForSelector(`text=«${nombre}» quedó registrado como mesero`); await filaMesero(nombre).waitFor()
+})
+
+
+// ============ HU-55 · Registrar y eliminar cocineros (RF-62) ============
+grupo = 'HU-55 Registrar y eliminar cocineros (RF-62)'
+const nuevoCocinero = (nombre, contacto = tel()) => nuevoMesero(nombre, contacto, { rol: 'cocinero' })
+const todoElPersonal = async () => (await api('/personal')).cuerpo
+// El subtítulo esperado según lo que hay guardado: «10 personas registradas: 7 meseros y 3 cocineros»
+const subtituloEsperado = async () => {
+  const todos = await todoElPersonal(); const m = todos.filter((p) => p.rol === 'mesero').length; const c = todos.length - m
+  const cuantos = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
+  return { total: todos.length, m, c, texto: `${cuantos(todos.length, 'persona registrada', 'personas registradas')}: ${cuantos(m, 'mesero', 'meseros')} y ${cuantos(c, 'cocinero', 'cocineros')}` }
+}
+const filtroRol = (nombre) => page.getByRole('group', { name: 'Filtrar por rol' }).getByRole('button', { name: new RegExp(`^${nombre} · `) })
+const filas = () => page.locator('ul[aria-label="Personal registrado"] > li')
+
+await t('HU-55 API: registrar un cocinero da 201 con rol «cocinero»; sale en ?rol=cocinero y no en ?rol=mesero', async () => {
+  const r = await nuevoCocinero(`Rosa Cocina ${LETRAS}`); igual(r.estado, 201, 'estado:'); igual(r.cuerpo.rol, 'cocinero'); igual(r.cuerpo.activo, true)
+  cierto((await api('/personal?rol=cocinero')).cuerpo.some((x) => x.id === r.cuerpo.id), 'no está entre los cocineros')
+  cierto(!(await listaMeseros()).some((x) => x.id === r.cuerpo.id), 'aparece entre los meseros')
+})
+await t('HU-55 API: un cocinero tiene las mismas validaciones que un mesero (nombre solo letras, contacto obligatorio y válido, máximo 15)', async () => {
+  for (const [nombre, contacto] of [['', tel()], ['Cocina 123', tel()], [`Sin Contacto ${LETRAS}`, ''], [`Mal Contacto ${LETRAS}`, 'hola'], [`Largo Contacto ${LETRAS}`, '3'.repeat(16)]]) {
+    igual((await nuevoCocinero(nombre, contacto)).estado, 400, `«${nombre}» / «${contacto}»:`)
+  }
+})
+await t('HU-55 API: no se puede registrar dos veces el mismo cocinero activo (409); con otro contacto sí', async () => {
+  const contacto = tel(), nombre = `Repetido Cocinero ${LETRAS}`
+  igual((await nuevoCocinero(nombre, contacto)).estado, 201)
+  const r = await nuevoCocinero(nombre.toUpperCase(), contacto); igual(r.estado, 409, 'repetido:'); cierto(/Ya hay un cocinero activo con ese nombre y ese contacto/.test(r.cuerpo.detalle), r.cuerpo.detalle)
+  igual((await nuevoCocinero(nombre, tel())).estado, 201, 'mismo nombre con otro contacto:')
+})
+await t('HU-55 API: eliminar un cocinero da 204 y deja de listarse; no se puede modificar (PUT y PATCH 405) y se puede volver a registrar', async () => {
+  const contacto = tel(), nombre = `Borrar Cocinero ${LETRAS}`; const c = (await nuevoCocinero(nombre, contacto)).cuerpo
+  for (const metodo of ['PUT', 'PATCH']) igual((await api(`/personal/${c.id}`, { method: metodo, body: { nombre_completo: 'Otro', contacto: '3009999999' } })).estado, 405, metodo + ':')
+  igual((await eliminarMesero(c.id)).status, 204, 'eliminar:'); igual((await eliminarMesero(c.id)).status, 404, 'segunda vez:')
+  cierto(!(await todoElPersonal()).some((x) => x.id === c.id), 'sigue en el listado')
+  igual((await nuevoCocinero(nombre, contacto)).estado, 201, 'volver a registrar:')
+})
+await t('HU-55 API: un cocinero no aparece entre los meseros disponibles de un evento ni se puede asignar como mesero', async () => {
+  const c = (await nuevoCocinero(`Solo Cocina ${LETRAS}`)).cuerpo; const ev = (await eventoMeseros(100)).cuerpo.evento
+  const disponibles = (await api(`/eventos/${ev.id}/meseros/disponibles`)).cuerpo
+  cierto(!JSON.stringify(disponibles).includes(c.nombre_completo), 'el cocinero sale como mesero disponible')
+  igual((await api(`/eventos/${ev.id}/meseros`, { method: 'PUT', body: { personal_ids: [c.id] } })).estado, 400, 'asignar un cocinero como mesero:')
+})
+await t('HU-55 Pantalla: «Registrar personal» ofrece dos roles (Mesero y Cocinero); al elegir Cocinero queda registrado con su etiqueta en la misma lista', async () => {
+  const nombre = `Pantalla Cocinero ${LETRAS}`, contacto = tel(); await abrirPersonal()
+  await page.getByRole('heading', { name: 'Registrar personal' }).waitFor(); await page.getByRole('button', { name: 'Registrar personal' }).waitFor()
+  const roles = page.getByRole('group', { name: 'Rol' }); igual(await roles.getByRole('radio').count(), 2, 'opciones de rol:')
+  igual(await roles.getByRole('radio', { name: 'Mesero' }).isChecked(), true, 'rol inicial:')
+  await roles.getByText('Cocinero', { exact: true }).click(); igual(await roles.getByRole('radio', { name: 'Cocinero' }).isChecked(), true, 'no se marcó Cocinero:')
+  await page.getByLabel('Nombre completo').fill(nombre); await page.getByLabel('Datos de contacto').fill(contacto); await page.getByRole('button', { name: 'Registrar personal' }).click()
+  await page.waitForSelector(`text=«${nombre}» quedó registrado como cocinero`)
+  igual(await roles.getByRole('radio', { name: 'Cocinero' }).isChecked(), true, 'el rol elegido no se conservó:')
+  const fila = page.getByRole('list', { name: 'Personal registrado' }).locator('li', { hasText: nombre }); await fila.waitFor()
+  const texto = await fila.innerText(); cierto(texto.includes('Cocinero') && texto.includes(contacto), 'la fila no muestra rol y contacto: ' + texto)
+  igual((await todoElPersonal()).find((x) => x.nombre_completo === nombre)?.rol, 'cocinero', 'rol guardado:')
+  igual(await page.locator('ul[aria-label="Personal registrado"]').count(), 1, 'listas en la pantalla:')
+})
+await t('HU-55 Pantalla: el subtítulo dice el total y cuántos hay de cada rol, y los filtros «Todos», «Mesero» y «Cocinero» muestran su cantidad y filtran', async () => {
+  await nuevoMesero(`Filtro Mesero ${LETRAS}`); await nuevoCocinero(`Filtro Cocinero ${LETRAS}`); await abrirPersonal(); await filas().first().waitFor()
+  const e = await subtituloEsperado()
+  const subtitulo = await page.locator('header p').innerText(); cierto(subtitulo.startsWith(e.texto), `subtítulo: «${subtitulo}», esperaba «${e.texto}»`)
+  for (const [nombre, n] of [['Todos', e.total], ['Mesero', e.m], ['Cocinero', e.c]]) igual((await filtroRol(nombre).innerText()).trim(), `${nombre} · ${n}`, 'filtro ' + nombre + ':')
+  igual(await filtroRol('Todos').getAttribute('aria-pressed'), 'true', 'filtro inicial:'); igual(await filas().count(), e.total, 'filas con «Todos»:')
+  await filtroRol('Cocinero').click(); igual(await filas().count(), e.c, 'filas con «Cocinero»:'); igual(await filas().filter({ hasText: `Filtro Mesero ${LETRAS}` }).count(), 0, 'sale un mesero:')
+  await filtroRol('Mesero').click(); igual(await filas().count(), e.m, 'filas con «Mesero»:'); igual(await filas().filter({ hasText: `Filtro Cocinero ${LETRAS}` }).count(), 0, 'sale un cocinero:')
+  // el buscador se combina con el filtro; las cantidades no cambian al buscar
+  await page.fill('#buscar-personal', `Filtro Cocinero ${LETRAS}`); await page.waitForSelector('text=Nadie coincide con la búsqueda')
+  igual((await filtroRol('Cocinero').innerText()).trim(), `Cocinero · ${e.c}`, 'la búsqueda cambió la cantidad:')
+  await filtroRol('Todos').click(); igual(await filas().count(), 1, 'buscando en «Todos»:')
+})
+await t('HU-55 Pantalla: un cocinero se elimina con confirmación, baja el conteo de cocineros y no hay opción de editar', async () => {
+  const nombre = `Eliminar Cocinero ${LETRAS}`; await nuevoCocinero(nombre); await abrirPersonal()
+  const fila = filas().filter({ hasText: nombre }); await fila.waitFor(); const antes = await subtituloEsperado()
+  igual(await page.getByRole('button', { name: /^(editar|modificar|actualizar)/i }).count(), 0, 'hay un botón para editar:')
+  await fila.getByRole('button', { name: `Eliminar a ${nombre}` }).click(); await page.getByRole('button', { name: 'Sí, eliminar' }).click()
+  await page.waitForSelector(`text=«${nombre}» fue eliminado y ya no aparece en el listado`); await fila.waitFor({ state: 'detached' })
+  await page.waitForFunction((n) => [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === `Cocinero · ${n}`), antes.c - 1)
 })
 
 

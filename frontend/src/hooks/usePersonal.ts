@@ -1,5 +1,5 @@
 /**
- * Carga el personal activo (hoy, los meseros) y permite recargarlo después de registrar o eliminar a alguien.
+ * Carga todo el personal activo (meseros y cocineros) y permite recargarlo después de registrar o eliminar a alguien.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '@/services/api'
@@ -19,7 +19,7 @@ export function usePersonal() {
   useEffect(() => {
     let activo = true
     personalService
-      .listar('mesero')
+      .listar()
       .then((personal) => {
         if (activo) setResultado({ clave: intento, personal, error: null })
       })
