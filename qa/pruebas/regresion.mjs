@@ -2859,6 +2859,54 @@ await t('HU-56 Pantalla: un cocinero ocupado en un evento que se cruza sale bloq
 })
 
 
+// ============ HU-57 · Consultar lista de cocineros programados (RF-64 / RF-38) ============
+grupo = 'HU-57 Lista de cocineros programados (RF-64)'
+const checklistCocina = (eventoId) => api(`/eventos/${eventoId}/staff/cooks`)
+
+await t('HU-57 escenario 1: la lista trae cada cocinero asignado con nombre, contacto y estado, y no incluye meseros', async () => {
+  const ev = (await eventoMeseros(100)).cuerpo.evento; const [a, b] = await crearCocineros(2, 'Cocina Lista'); const [m] = await crearMeseros(1, 'Mesa Lista Cocina')
+  await asignar(ev.id, [m.id]); await asignarCocineros(ev.id, [a.id, b.id]); await estadoCocinero(ev.id, a.id, 'confirmado')
+  const r = await checklistCocina(ev.id); igual(r.estado, 200, 'estado:'); igual(r.cuerpo.event_id, ev.id); igual(r.cuerpo.total_assigned, 2, 'total_assigned:')
+  const fa = r.cuerpo.staff_checklist.find((x) => x.staff_id === a.id), fb = r.cuerpo.staff_checklist.find((x) => x.staff_id === b.id)
+  igual(fa.full_name, a.nombre_completo); igual(fa.contact_info, a.contacto); igual(fa.assignment_status, 'CONFIRMED'); igual(fb.assignment_status, 'PENDING'); igual(fb.contact_info, b.contacto)
+  cierto(!r.cuerpo.staff_checklist.some((x) => x.staff_id === m.id), 'un mesero sale en la lista de cocineros')
+  const meseros = (await api(`/eventos/${ev.id}/staff/waiters`)).cuerpo; igual(meseros.total_assigned, 1, 'lista de meseros:'); igual(meseros.staff_checklist[0].staff_id, m.id)
+})
+await t('HU-57 escenario 2: un evento sin cocineros da 200 con la lista vacía; evento inexistente 404; id inválido 400; sin sesión 401', async () => {
+  const ev = (await eventoMeseros(100)).cuerpo.evento; const r = await checklistCocina(ev.id)
+  igual(r.estado, 200, 'vacío:'); igual(r.cuerpo.total_assigned, 0); igual(JSON.stringify(r.cuerpo.staff_checklist), '[]', 'lista:')
+  igual((await checklistCocina(999999999)).estado, 404, 'inexistente:')
+  for (const id of ['abc', '0', '-1', '1.5', '99999999999']) igual((await checklistCocina(id)).estado, 400, `id ${id}:`)
+  igual((await fetch(`${API}/eventos/${ev.id}/staff/cooks`)).status, 401, 'sin sesión:')
+})
+await t('HU-57 (RF-38, sin historial): un cocinero quitado del evento ya no aparece, y al eliminarlo del personal desaparece de todos sus eventos', async () => {
+  const ev = (await eventoMeseros(100)).cuerpo.evento; const otro = (await eventoMeseros(100)).cuerpo.evento; const [a, b] = await crearCocineros(2, 'Cocina Rastro')
+  await asignarCocineros(ev.id, [a.id, b.id]); await asignarCocineros(otro.id, [b.id])
+  await asignarCocineros(ev.id, [b.id]); let r = (await checklistCocina(ev.id)).cuerpo; igual(r.total_assigned, 1, 'tras quitar a uno:'); cierto(!r.staff_checklist.some((x) => x.staff_id === a.id), 'sigue apareciendo el quitado')
+  // Volver a asignarlo no recupera nada de antes: entra como nuevo, «por confirmar»
+  await estadoCocinero(ev.id, b.id, 'confirmado'); await asignarCocineros(ev.id, []); await asignarCocineros(ev.id, [b.id]); igual((await checklistCocina(ev.id)).cuerpo.staff_checklist[0].assignment_status, 'PENDING', 'se conservó un estado anterior:')
+  igual((await eliminarMesero(b.id)).status, 204)
+  for (const e of [ev, otro]) { r = (await checklistCocina(e.id)).cuerpo; igual(r.total_assigned, 0, `evento ${e.id} tras eliminar:`) }
+})
+await t('HU-57 Pantalla: meseros y cocineros salen en bloques separados, cada uno con nombre, contacto y estado; sin cocineros, lo dice', async () => {
+  const ev = (await eventoMeseros(100)).cuerpo.evento; const vacio = (await eventoMeseros(100)).cuerpo.evento; const [a, b] = await crearCocineros(2, 'Cocina Check'); const [m] = await crearMeseros(1, 'Mesa Check Cocina')
+  await asignar(ev.id, [m.id]); await asignarCocineros(ev.id, [a.id, b.id]); await estadoCocinero(ev.id, b.id, 'no_puede')
+  await abrirDetalleEvento(ev.id); const cocina = bloqueCocineros().getByRole('list', { name: 'Cocineros asignados al evento' }); await cocina.waitFor(); const texto = (await cocina.innerText()).replace(/\s+/g, ' ')
+  for (const c of [a, b]) cierto(texto.includes(c.nombre_completo) && texto.includes(c.contacto), `falta ${c.nombre_completo} o su contacto`)
+  cierto(!texto.includes(m.nombre_completo), 'el mesero sale en el bloque de cocineros')
+  igual(await cocina.getByLabel(`Estado de ${a.nombre_completo}`).inputValue(), 'por_confirmar', 'estado de a:'); igual(await cocina.getByLabel(`Estado de ${b.nombre_completo}`).inputValue(), 'no_puede', 'estado de b:')
+  const meseros = await seccionAsignados().getByRole('list', { name: 'Meseros asignados al evento' }).innerText(); cierto(meseros.includes(m.nombre_completo) && !meseros.includes(a.nombre_completo), 'el bloque de meseros está mezclado: ' + meseros)
+  await abrirDetalleEvento(vacio.id); await bloqueCocineros().getByText('Todavía no hay cocineros asignados a este evento').waitFor()
+})
+await t('HU-57 Pantalla: en un evento cancelado la lista de cocineros se sigue viendo con su estado, sin poder cambiarlo', async () => {
+  const ev = (await eventoMeseros(100)).cuerpo.evento; const [a] = await crearCocineros(1, 'Cocina Cerrado'); await asignarCocineros(ev.id, [a.id]); await estadoCocinero(ev.id, a.id, 'confirmado')
+  igual((await api(`/eventos/${ev.id}/estado`, { method: 'PATCH', body: { estado: 'cancelado' } })).estado, 200, 'cancelar el evento:')
+  await abrirDetalleEvento(ev.id); const cocina = bloqueCocineros().getByRole('list', { name: 'Cocineros asignados al evento' }); await cocina.waitFor()
+  const texto = await cocina.innerText(); cierto(texto.includes(a.nombre_completo) && texto.includes('Confirmado'), 'no muestra el nombre y el estado: ' + texto)
+  igual(await cocina.locator('select').count(), 0, 'deja cambiar el estado:'); await bloqueCocineros().getByText('ya no se le asigna personal').waitFor()
+})
+
+
 // ============ L. Catálogo ============
 grupo = 'Catálogo'
 await t('«Catálogo» es una opción del menú y abre su pantalla', async () => {

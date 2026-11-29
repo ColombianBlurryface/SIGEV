@@ -11,7 +11,8 @@ const { calcularComprasPrevio } = require('../controllers/comprasController');
 const { calcularComprasCoctelesPrevio } = require('../controllers/comprasCoctelesController');
 const {
   listarMeserosDelEvento, listarMeserosDisponibles, asignarMeseros, cambiarEstadoMesero, listarChecklistMeseros,
-  listarCocinerosDelEvento, listarCocinerosDisponibles, asignarCocineros, cambiarEstadoCocinero, cambiarEstadoPersonal
+  listarCocinerosDelEvento, listarCocinerosDisponibles, asignarCocineros, cambiarEstadoCocinero, cambiarEstadoPersonal,
+  listarChecklistCocineros
 } = require('../controllers/asignacionPersonalController');
 const { obtenerDesviacionesPersonal } = require('../controllers/desviacionesPersonalController');
 const { obtenerBalanceEvento, sincronizarBalanceEvento, cambiarEstadoRecursoBalance, establecerFechaLimiteRecurso } = require('../controllers/balanceController');
@@ -47,6 +48,8 @@ router.patch('/:id/cocineros/:personalId/estado', cambiarEstadoCocinero);
 router.patch('/:id/staff/:personalId/status', cambiarEstadoPersonal);
 // Lista de meseros programados del evento, para el checklist (HU-30 · RF-37)
 router.get('/:id/staff/waiters', listarChecklistMeseros);
+// Lista de cocineros programados del evento, para el checklist (HU-57 · RF-64)
+router.get('/:id/staff/cooks', listarChecklistCocineros);
 
 // Desviaciones y alertas de personal (HU-25 · RF-32)
 router.get('/:id/desviaciones-personal', obtenerDesviacionesPersonal);
