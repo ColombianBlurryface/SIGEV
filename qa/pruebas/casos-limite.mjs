@@ -418,9 +418,9 @@ await caso('Mesero: contacto con 6 dígitos (no alcanza) y con 7 (límite exacto
   const b = await call('/personal', { method: 'POST', body: { nombre_completo: `Siete ${LETRAS_C}`, contacto: String(Math.floor(1000000 + Math.random() * 8999999)) } })
   return { s: a.s === 400 && b.s === 201 ? 400 : `${a.s}/${b.s}`, nota: `6 dígitos ${a.s}, 7 dígitos ${b.s}` }
 })
-await caso('Mesero: el filtro ?rol= acepta mesero y WAITER, rechaza lo demás', [200], async () => {
-  const r = await Promise.all(['mesero', 'WAITER'].map(async (x) => (await call('/personal?rol=' + x)).s))
-  const malos = await Promise.all(['cocinero', 'x', '1'].map(async (x) => (await call('/personal?rol=' + x)).s))
+await caso('Personal: el filtro ?rol= acepta mesero, WAITER y cocinero (HU-55), rechaza lo demás', [200], async () => {
+  const r = await Promise.all(['mesero', 'WAITER', 'cocinero'].map(async (x) => (await call('/personal?rol=' + x)).s))
+  const malos = await Promise.all(['COOK', 'x', '1'].map(async (x) => (await call('/personal?rol=' + x)).s))
   return { s: r.every((x) => x === 200) && malos.every((x) => x === 400) ? 200 : `${r}/${malos}`, nota: `${r} / ${malos}` }
 })
 

@@ -55,6 +55,7 @@ SIGEV ayuda a una empresa de eventos a **planificar cada evento con precisión**
 | HU-25 | **Alertar desviaciones de personal:** junto a «Meseros asignados», el detalle del evento muestra una alerta cuando faltan meseros frente al estándar (1 por cada 20 asistentes) y dice cuántos; también indica si la dotación está completa o si hay más de los requeridos. Solo cuentan los meseros que no están en «no puede». | Eventos · detalle del evento |
 | HU-29 | **Estado de la asignación:** cada mesero asignado a un evento tiene un estado: *por confirmar* (al asignarlo), *confirmado* o *no puede*, que se cambia desde un selector junto a su nombre. Quien «no puede» sigue en la lista pero **no cuenta** para el estándar: el «X de Y» y la alerta de personal (HU-25) solo suman a los demás, no ocupa un lugar del tope y queda deshabilitado para los demás eventos de ese día, no para los de otros días (RN-21). Cambiar la asignación (HU-28) conserva el estado de los que se quedan. |
 | HU-30 | **Lista de meseros programados:** el detalle del evento muestra, por cada mesero asignado, su nombre, su contacto y su estado (el checklist de la HU-29). Un evento sin meseros lo dice y no es un error. **No se guarda historial de asignaciones:** quitar a un mesero de un evento, o eliminarlo del personal, borra sus asignaciones y no deja rastro. |
+| HU-55 | **Registrar y eliminar cocineros:** en la misma pantalla de Personal se elige el rol (**Mesero** o **Cocinero**) y se registra con las mismas reglas que un mesero; no se repite un cocinero activo con el mismo nombre y contacto. Hay una sola lista con la etiqueta del rol, filtros «Todos», «Mesero» y «Cocinero» con su cantidad, y cada registro se puede eliminar pero no modificar. | Personal |
 
 Además, toda la aplicación tiene **modo claro y modo oscuro**, que se cambia desde el menú lateral o desde el login.
 
@@ -128,11 +129,11 @@ Aquí se mantienen los productos que se ofrecen al registrar un evento. Cada uno
 
 ![Receta de un plato en el catálogo](docs/imagenes/recetas-platos.png)
 
-### Personal (HU-26)
+### Personal (HU-26, HU-27 y HU-55)
 
-En **Personal** se registran los meseros con su nombre completo y sus datos de contacto, y se ven en un listado con buscador. El nombre solo admite letras (con tildes, ñ, apóstrofos, puntos y guiones); el contacto es **un teléfono o un correo de máximo 15 caracteres** («3001234567», «+573001234567», «ana@correo.com»; un correo de más de 15 caracteres o un teléfono junto con un correo no caben) y debe traer de verdad un teléfono (mínimo 7 dígitos) o un correo. Los errores se avisan junto al campo mientras se escribe, y no se puede registrar dos veces el mismo mesero activo.
+En **Personal** se registran meseros y **cocineros** (HU-55) con su nombre completo y sus datos de contacto: al agregar se elige el rol, y todos se ven en **un solo listado** con la etiqueta de su rol, un buscador y los filtros «Todos», «Mesero» y «Cocinero» con su cantidad. Las reglas son las mismas para los dos roles. El nombre solo admite letras (con tildes, ñ, apóstrofos, puntos y guiones); el contacto es **un teléfono o un correo de máximo 15 caracteres** («3001234567», «+573001234567», «ana@correo.com»; un correo de más de 15 caracteres o un teléfono junto con un correo no caben) y debe traer de verdad un teléfono (mínimo 7 dígitos) o un correo. Los errores se avisan junto al campo mientras se escribe, y no se puede registrar dos veces la misma persona activa en un mismo rol.
 
-**Eliminar meseros (HU-27).** Cada mesero tiene un botón de papelera que pide confirmación («¿Eliminar a Ana María López?») antes de quitarlo del listado. Es un borrado **lógico**: el registro pasa a inactivo y sus asignaciones a eventos se borran (no se guarda historial de asignaciones), y se puede volver a registrar con los mismos datos. Los datos de un mesero **no se modifican** (no hay «editar»): si hubo un error, se elimina y se registra de nuevo.
+**Eliminar personal (HU-27 y HU-55).** Cada persona tiene un botón de papelera que pide confirmación («¿Eliminar a Ana María López?») antes de quitarlo del listado. Es un borrado **lógico**: el registro pasa a inactivo y sus asignaciones a eventos se borran (no se guarda historial de asignaciones), y se puede volver a registrar con los mismos datos. Los datos del personal **no se modifican** (no hay «editar»): si hubo un error, se elimina y se registra de nuevo.
 
 ![Pantalla de Personal con la confirmación para eliminar un mesero](docs/imagenes/personal-meseros.png)
 
