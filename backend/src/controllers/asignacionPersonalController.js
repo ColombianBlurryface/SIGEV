@@ -8,7 +8,8 @@
  *   POST /api/eventos/:id/meseros | cocineros              igual que PUT (la HU-28 lo define como POST)
  *   PATCH /api/eventos/:id/meseros|cocineros/:personalId/estado   cambia el estado de UNA asignación (HU-29, HU-56)
  *   PATCH /api/eventos/:id/staff/:personalId/status        igual, para cualquiera de los dos roles
- *   GET /api/eventos/:id/staff/waiters                     lista de meseros programados, para el checklist (HU-30 · RF-37)
+ *   GET /api/eventos/:id/staff/waiters | cooks             lista de meseros (HU-30 · RF-37) o de cocineros (HU-57 · RF-64)
+ *                                                          programados en el evento, para el checklist
  *
  * Estado de cada asignación (HU-29): por_confirmar (al asignar), confirmado o no_puede. Quien «no puede» sigue en la lista
  * pero NO cuenta para el estándar de personal (HU-25) ni para el tope. Además queda no disponible para los demás eventos de ESA
@@ -159,15 +160,17 @@ const listarDelEvento = (rol) => async (req, res) => {
   }
 };
 
-// GET /api/eventos/:id/staff/waiters (HU-30 · RF-37) — checklist de los meseros programados del evento.
-// Un evento sin meseros asignados responde 200 con la lista vacía; solo un evento que no existe da 404.
-const listarChecklistMeseros = async (req, res) => {
+// GET /api/eventos/:id/staff/waiters (HU-30 · RF-37) y /staff/cooks (HU-57 · RF-64) — checklist del personal de un rol
+// programado en el evento. Es la «foto» actual (sin historial, RF-38). Un evento sin nadie de ese rol responde 200 con la
+// lista vacía; solo un evento que no existe da 404.
+const listarChecklist = (rol) => async (req, res) => {
+  const { varios } = ROLES_ASIGNABLES[rol];
   const id = idDeRuta(req.params.id);
   if (id === null) return datosInvalidos(res, 'El identificador del evento no es válido.');
   try {
     const evento = await cargarEvento(pool, id);
     if (!evento) return res.status(404).json({ error: 'Evento no encontrado' });
-    const filas = await consultarChecklist(pool, id);
+    const filas = await consultarChecklist(pool, id, rol);
     res.json({
       event_id: id,
       evento_id: id,
@@ -185,8 +188,8 @@ const listarChecklistMeseros = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error al consultar la lista de meseros programados (HU-30):', error);
-    res.status(500).json({ error: 'Error al consultar la lista de meseros programados' });
+    console.error(`Error al consultar la lista de ${varios} programados (HU-30, HU-57):`, error);
+    res.status(500).json({ error: `Error al consultar la lista de ${varios} programados` });
   }
 };
 
@@ -414,7 +417,8 @@ const cambiarEstado = (rol = null) => async (req, res) => {
 
 module.exports = {
   armarAsignacion,
-  listarChecklistMeseros,
+  listarChecklistMeseros: listarChecklist('mesero'),
+  listarChecklistCocineros: listarChecklist('cocinero'),
   // Meseros (HU-28, HU-29)
   listarMeserosDelEvento: listarDelEvento('mesero'),
   listarMeserosDisponibles: listarDisponibles('mesero'),

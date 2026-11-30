@@ -261,6 +261,16 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 👀 Probado primero en QA y después en producción.
 
 
+### HU-57 · Consultar lista de cocineros programados (RF-64, RF-38)
+
+> **Sin SQL nuevo.**
+
+- [ ] 🤖👀 **Lista con estado:** en el evento, pestaña **Personal**, «Cocineros asignados» muestra por cada cocinero su nombre, su contacto y su estado. Sin cocineros dice «Todavía no hay cocineros asignados a este evento». En un evento realizado o cancelado la lista se ve, sin poder cambiar estados.
+- [ ] 🤖👀 **Bloques separados:** los meseros y los cocineros salen cada uno en su bloque, sin mezclarse.
+- [ ] 🤖 **API:** `GET /api/eventos/:id/staff/cooks` da 200 con `event_id`, `total_assigned` y `staff_checklist` (`staff_id`, `full_name`, `contact_info`, `assignment_status`); evento sin cocineros, lista vacía; inexistente 404; id inválido 400; sin sesión 401.
+- [ ] 🤖 **Sin historial:** un cocinero quitado del evento ya no aparece (y si se vuelve a asignar entra «por confirmar»); eliminarlo del personal borra sus asignaciones de todos los eventos.
+- [ ] 👀 Probado primero en QA y después en producción.
+
 ### HU-28 · Asignar meseros a un evento (RF-35)
 
 > Requiere la tabla `evento_personal` (SQL en `docs/sql-hu-28-asignacion-meseros.sql` para QA y producción).
