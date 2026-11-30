@@ -477,7 +477,12 @@ await t('Buscar por nombre encuentra el evento', async () => {
 await t('Filtrar por estado muestra solo ese estado', async () => {
   await page.fill('#buscar-evento', '')
   await page.getByRole('group', { name: 'Filtrar por estado' }).getByRole('button', { name: /^Cancelado/ }).click()
-  await page.waitForSelector('text=/Ningún evento|No hay eventos|sin eventos/i')
+  // La base puede tener ya eventos cancelados (en QA es lo normal): se comprueba que salen esos y ningún otro
+  const cancelados = (await api('/eventos')).cuerpo.filter((e) => e.estado === 'cancelado').length
+  if (cancelados === 0) return page.waitForSelector('text=/Ningún evento|No hay eventos|sin eventos/i')
+  const filas = page.locator('button[aria-pressed][aria-label*="asistentes"]')
+  await page.waitForFunction((n) => document.querySelectorAll('button[aria-pressed][aria-label*="asistentes"]').length === n, cancelados)
+  for (const fila of await filas.all()) cierto((await fila.getAttribute('aria-label')).endsWith(', Cancelado'), 'hay un evento de otro estado: ' + await fila.getAttribute('aria-label'))
 })
 await t('Seleccionar un evento abre su detalle con requerimientos y costo', async () => {
   await page.goto(`${URL}/eventos?evento=${idAlimentos}`)
@@ -2901,9 +2906,13 @@ await t('HU-57 Pantalla: meseros y cocineros salen en bloques separados, cada un
 await t('HU-57 Pantalla: en un evento cancelado la lista de cocineros se sigue viendo con su estado, sin poder cambiarlo', async () => {
   const ev = (await eventoMeseros(100)).cuerpo.evento; const [a] = await crearCocineros(1, 'Cocina Cerrado'); await asignarCocineros(ev.id, [a.id]); await estadoCocinero(ev.id, a.id, 'confirmado')
   igual((await api(`/eventos/${ev.id}/estado`, { method: 'PATCH', body: { estado: 'cancelado' } })).estado, 200, 'cancelar el evento:')
-  await abrirDetalleEvento(ev.id); const cocina = bloqueCocineros().getByRole('list', { name: 'Cocineros asignados al evento' }); await cocina.waitFor()
-  const texto = await cocina.innerText(); cierto(texto.includes(a.nombre_completo) && texto.includes('Confirmado'), 'no muestra el nombre y el estado: ' + texto)
-  igual(await cocina.locator('select').count(), 0, 'deja cambiar el estado:'); await bloqueCocineros().getByText('ya no se le asigna personal').waitFor()
+  try {
+    await abrirDetalleEvento(ev.id); const cocina = bloqueCocineros().getByRole('list', { name: 'Cocineros asignados al evento' }); await cocina.waitFor()
+    const texto = await cocina.innerText(); cierto(texto.includes(a.nombre_completo) && texto.includes('Confirmado'), 'no muestra el nombre y el estado: ' + texto)
+    igual(await cocina.locator('select').count(), 0, 'deja cambiar el estado:'); await bloqueCocineros().getByText('ya no se le asigna personal').waitFor()
+  } finally {
+    await api(`/eventos/${ev.id}/estado`, { method: 'PATCH', body: { estado: 'planificacion' } }) // no deja eventos cancelados para otras pruebas
+  }
 })
 
 
