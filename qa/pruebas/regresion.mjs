@@ -3053,6 +3053,64 @@ await t('Las bebidas ya registradas siguen abriéndose sin error (catálogo y ev
   for (const e of lista.slice(0, 5)) igual((await api(`/eventos/${e.id}`)).estado, 200, `evento ${e.id}:`)
 })
 
+// ============ Corrección HU-20 / HU-15: el costo de un alimento en gramos se calcula con el precio por kilo ============
+grupo = 'HU-20 Costo de alimentos en gramos'
+const platoPorKilo = async (nombre, precio) => (await api('/catalogo', { method: 'POST', body: { nombre: nombre + sufijo, clasificacion: 'alimento', tipo_calculo: 'porcion_persona', porcion_por_persona: 100, precio_unitario: precio } })).cuerpo
+const ensaladaKg = await platoPorKilo('Ensalada por kilo', 12000)
+const medallonKg = await platoPorKilo('Medallón por kilo', 54000)
+const eventoCosto = (asistentes, productos) => api('/eventos', { method: 'POST', body: { nombre_evento: `Costo ${asistentes}` + sufijo, fecha_evento: fechaLibre(), tipo_evento: 'Boda', duracion_horas: 5, asistentes, productos } })
+const detalleDe = async (id) => (await api(`/eventos/${id}`)).cuerpo
+for (const [plato, gramos, asistentes, cantidad, unidad, costo] of [
+  [ensaladaKg, 1, 100, 110, 'g', 1320],
+  [ensaladaKg, 5, 120, 660, 'g', 7920],
+  [ensaladaKg, 8, 120, 1056, 'g', 12672],
+  [ensaladaKg, 10, 100, 1.1, 'kg', 13200],
+  [medallonKg, 200, 120, 26.4, 'kg', 1425600]
+]) {
+  await t(`${gramos} g × ${asistentes} asistentes → ${cantidad} ${unidad} y $${costo.toLocaleString('es-CO')}`, async () => {
+    const r = await eventoCosto(asistentes, [{ producto_id: plato.id, porcion_por_persona: gramos }])
+    igual(r.estado, 201, 'crear:')
+    const d = await detalleDe(r.cuerpo.evento.id)
+    const p = d.productos_calculados[0]
+    igual(Number(p.cantidad_con_margen), cantidad, 'cantidad:'); igual(p.unidad_entrega, unidad, 'unidad:')
+    igual(Number(p.costo_estimado), costo, 'costo:')
+    igual(Number(p.precio_unitario), Number(plato.precio_unitario), 'precio por kilo:')
+    igual(Number(d.resumen_presupuesto.costo_total_estimado), costo, 'total:')
+  })
+}
+await t('El costo total del evento suma el valor corregido y se mantiene al editar', async () => {
+  const productos = [{ producto_id: ensaladaKg.id, porcion_por_persona: 1 }, { producto_id: medallonKg.id, porcion_por_persona: 200 }]
+  const r = await eventoCosto(100, productos)
+  igual(r.estado, 201, 'crear:')
+  const id = r.cuerpo.evento.id
+  const d = await detalleDe(id)
+  igual(Number(d.resumen_presupuesto.costo_total_estimado), 1320 + 1188000, 'total:')
+  const { nombre_evento, tipo_evento, duracion_horas, asistentes } = d
+  const e = await api(`/eventos/${id}`, { method: 'PUT', body: { nombre_evento, tipo_evento, duracion_horas: Number(duracion_horas), asistentes, fecha_evento: d.fecha_evento.slice(0, 10), hora_inicio: d.hora_inicio, productos, servicios_adicionales: [] } })
+  igual(e.estado, 200, 'editar:')
+  igual(Number((await detalleDe(id)).resumen_presupuesto.costo_total_estimado), 1189320, 'total tras editar:')
+})
+await t('Pantalla: la vista previa, el detalle y la edición muestran $1.320 (no $1.320.000)', async () => {
+  await nuevoEvento('Costo en gramos' + sufijo, 100); await aRequerimientos()
+  await page.waitForSelector('#alimento-producto option[value]', { state: 'attached' })
+  await page.selectOption('#alimento-producto', await optVal(page, '#alimento-producto', ensaladaKg.nombre))
+  await page.fill('#alimento-porcion', '1')
+  // Con «no seguido de más cifras»: buscando el texto suelto, «$1.320.000» también contendría «$1.320»
+  await page.waitForSelector('text=/110 g con margen · \\$\\s?1\\.320(?![.\\d])/')
+  await page.getByRole('button', { name: 'Agregar', exact: true }).click()
+  const id = await guardarEvento()
+  await abrirPestanaDetalle('Costo')
+  await ventanaDetalle().getByText('Costo total estimado').waitFor()
+  let texto = await ventanaDetalle().innerText()
+  cierto(texto.includes('$1.320') && !texto.includes('$1.320.000'), 'la pestaña Costo no muestra $1.320')
+  await abrirPestanaDetalle('Alimentos y bebidas')
+  texto = await ventanaDetalle().innerText()
+  cierto(texto.includes('110 g') && texto.includes('$1.320') && !texto.includes('$1.320.000'), 'el alimento no muestra 110 g y $1.320')
+  await page.goto(`${URL}/eventos/${id}/editar`); await page.locator('#horaInicio').waitFor(); await page.waitForFunction(() => document.querySelector('#horaInicio')?.value !== '')
+  await aRequerimientos(); await page.getByRole('button', { name: /^Siguiente/ }).click(); await page.getByRole('button', { name: 'Guardar cambios' }).click(); await page.waitForURL('**/eventos?evento=*')
+  igual(Number((await detalleDe(id)).resumen_presupuesto.costo_total_estimado), 1320, 'total tras guardar la edición:')
+})
+
 // ============ M. Transversales ============
 grupo = 'Transversales'
 await t('Modo oscuro se activa y se recuerda al recargar', async () => {

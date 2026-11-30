@@ -611,4 +611,4 @@ Lo hace `crearEvento` en [`controllers/eventosController.js`](src/controllers/ev
 | `unidad_persona` | asistentes × unidades por persona + 10%, hacia arriba | Cerveza 2 und → 500 → **550 und** |
 | `botella_compartida` | asistentes ÷ (volumen ÷ porción) + 10%, hacia arriba | Vino 750 ml / copa 150 ml → 50 → **55 botellas** |
 
-Costo estimado = cantidad con margen × precio unitario del catálogo.
+Costo estimado = cantidad con margen × precio unitario del catálogo. **En los alimentos el precio es por kg** (HU-20): si la cantidad queda en gramos se pasa a kilos antes de multiplicar (1 g × 100 asistentes → 110 g × $12.000/kg = **$1.320**), y el `precio_unitario` del detalle del evento se devuelve por kg. Los costos guardados antes de esta corrección se arreglan con [`docs/sql-hu-20-costo-gramos.sql`](../docs/sql-hu-20-costo-gramos.sql).

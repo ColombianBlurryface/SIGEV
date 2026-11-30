@@ -325,7 +325,7 @@ La estructura completa está en [`backend/src/db/schema.sql`](backend/src/db/sch
 - **Límites de las medidas**, avisados en pantalla apenas se escriben y exigidos también por el servidor: un alimento va de 1 a **1.000 g** por persona; una botella, hasta **5.000 ml** (y la porción no puede ser mayor que la botella); un licor de una receta de cóctel, hasta **250 ml** con 2 decimales; los asistentes de la calculadora de licor, de 40 a 600; los cócteles por persona, un entero de 1 a 10 (RN-15); y un precio no pasa de $100.000.000. Los campos numéricos se pueden borrar y reescribir sin que se quede un «0» pegado.
 - Todas las cantidades de alimentos y bebidas llevan un **margen de seguridad del 10%** (RN-09).
 - Cómo se calcula cada producto:
-  - **Por porción** (alimentos): asistentes × gramos por persona; si supera 1000 g se expresa en kg.
+  - **Por porción** (alimentos): asistentes × gramos por persona; si supera 1000 g se expresa en kg. El precio es **por kg**: lo que queda en gramos se pasa a kilos antes de calcular el costo (HU-20).
   - **Por unidad** (bebidas individuales): asistentes × unidades por persona, redondeado hacia arriba.
     Las unidades por persona son un **número entero de 1 a 10** (no se sirven 1,4 gaseosas por persona); se valida al registrar las bebidas del evento y al guardar el producto en el catálogo (RF-22 / RN-15).
   - **Por botella** (bebidas compartidas): porciones por botella = volumen ÷ tamaño de la porción; botellas = asistentes ÷ porciones por botella, redondeado hacia arriba.
