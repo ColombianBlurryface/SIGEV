@@ -282,6 +282,17 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 👀 Después de correr el SQL, el evento «QA-HU50 Evento editado» muestra $451.320 de costo total.
 - [ ] 👀 Probado primero en QA y después en producción.
 
+### Corrección HU-43 · Precio obligatorio en el catálogo (RF-50)
+
+> **Sin SQL.** Los productos que ya estaban sin precio siguen así hasta que alguien lo escriba: `SELECT nombre, clasificacion FROM catalogo_productos WHERE categoria_inventario IS NULL AND activo AND precio_unitario = 0 ORDER BY 2, 1;`
+
+- [ ] 🤖👀 **Obligatorio al crear:** en alimentos, bebidas generales y bar de coctelería, sin precio aparece «Indica el precio.» junto al campo y no se guarda. El campo ya no dice «(opcional)».
+- [ ] 🤖👀 **Obligatorio al editar:** borrar el precio de un producto muestra el mensaje y no guarda el cambio.
+- [ ] 🤖👀 **0 se rechaza:** muestra «El precio debe ser mayor que 0.» y no se guarda.
+- [ ] 🤖 **API:** `POST` y `PUT /api/catalogo` sin precio, con `0`, negativo o con texto responden 400 y no guardan.
+- [ ] 👀 Los productos activos que quedaron sin precio (la consulta de arriba; en QA, «QA-Producto sin precio») reciben su precio o se desactivan. Desactivar y activar no pide precio.
+- [ ] 👀 Probado primero en QA y después en producción.
+
 ### HU-28 · Asignar meseros a un evento (RF-35)
 
 > Requiere la tabla `evento_personal` (SQL en `docs/sql-hu-28-asignacion-meseros.sql` para QA y producción).

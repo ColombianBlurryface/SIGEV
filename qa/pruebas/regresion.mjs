@@ -275,10 +275,10 @@ await t('Un alimento no se puede agregar dos veces', async () => {
 })
 
 // ============ D. HU-03 / QA-04 / HU-13 bebidas ============
-// Las pruebas de precios no dependen de si el catálogo tiene precios cargados: la bebida «sin valor» es un producto
-// propio de la prueba (sin precio), y los precios del catálogo se leen de la API.
-const SIN_PRECIO = 'Bebida sin precio' + sufijo
-await api('/catalogo', { method: 'POST', body: { nombre: SIN_PRECIO, clasificacion: 'bebida_general', tipo_calculo: 'unidad_persona', porcion_por_persona: 2 } })
+// Las pruebas de precios no dependen de si el catálogo tiene precios cargados: usan una bebida propia (a la que en el
+// evento se le borra el valor para probar «Sin valor»), y los precios del catálogo se leen de la API.
+const PROPIA = 'Bebida propia' + sufijo
+await api('/catalogo', { method: 'POST', body: { nombre: PROPIA, clasificacion: 'bebida_general', tipo_calculo: 'unidad_persona', porcion_por_persona: 2, precio_unitario: 3000 } })
 const precioCat = async (n) => { const p = (await api('/catalogo')).cuerpo.find((x) => x.nombre === n); return Number(p.precio_unitario) > 0 ? String(Number(p.precio_unitario)) : '' }
 grupo = 'HU-03 / QA-04 / HU-13 Bebidas'
 const SEIS = ['Poker', 'Club Colombia', 'Águila', 'Águila Light', 'Costeña', 'Sol']
@@ -332,7 +332,7 @@ await t('QA-04: valor escrito en el evento calcula el costo y se guarda', async 
   await page.getByRole('button', { name: 'Agregar', exact: true }).click()
   await page.getByRole('button', { name: 'Compartida por botella' }).waitFor()
   await page.getByRole('button', { name: 'Individual por persona' }).click()
-  await agregarBebida(SIN_PRECIO)                   // sin valor
+  await agregarBebida(PROPIA, { precio: '' })       // sin valor
   await agregarBebida('Águila', { precio: 3500 })   // con valor
   cierto(await page.getByText('Sin valor').first().isVisible(), 'no muestra «Sin valor»')
   const id = await guardarEvento()
@@ -340,8 +340,8 @@ await t('QA-04: valor escrito en el evento calcula el costo y se guarda', async 
   const porNombre = Object.fromEntries(d.productos_calculados.map((p) => [p.nombre, p]))
   igual(Number(porNombre['Vino tinto'].cantidad_con_margen), 37, 'vino:')
   igual(Number(porNombre['Vino tinto'].costo_estimado), 1480000, 'costo vino:')
-  igual(Number(porNombre[SIN_PRECIO].cantidad_con_margen), 440, 'sin precio:')
-  igual(Number(porNombre[SIN_PRECIO].costo_estimado), 0, 'sin precio costo:')
+  igual(Number(porNombre[PROPIA].cantidad_con_margen), 440, 'sin precio:')
+  igual(Number(porNombre[PROPIA].costo_estimado), 0, 'sin precio costo:')
   igual(Number(porNombre['Águila'].costo_estimado), 1540000, 'águila:')
 })
 await t('HU-13: bar de coctelería lista solo licores y acompañantes (sin cervezas)', async () => {
@@ -614,7 +614,7 @@ await t('HU-13 (escenario 1-3): licor no aparece en generales y los filtros no s
 })
 await t('Vajilla existe como categoría y el catálogo de eventos no se contamina con inventario', async () => {
   const c = (await api('/catalogo')).cuerpo
-  cierto(!c.some((p) => p.nombre.endsWith(sufijo) && p.nombre !== SIN_PRECIO), 'inventario en el catálogo') // SIN_PRECIO es un producto de catálogo creado por la propia prueba
+  cierto(!c.some((p) => p.nombre.endsWith(sufijo) && p.nombre !== PROPIA), 'inventario en el catálogo') // PROPIA es un producto de catálogo creado por la propia prueba
 })
 
 // ============ K. HU-10 retiro (QA-02, COR-09) ============
@@ -2922,18 +2922,19 @@ await t('«Catálogo» es una opción del menú y abre su pantalla', async () =>
   await abrirMenu()
   await page.getByRole('link', { name: 'Catálogo' }).click(); await page.waitForURL('**/catalogo')
 })
-await t('Crear producto sin precio: vista previa y queda «Sin precio»', async () => {
+await t('Crear producto: vista previa y queda en la lista con su precio', async () => {
   await page.getByLabel('Nombre del producto').fill('Cerveza prueba' + sufijo)
   await page.selectOption('#catalogo-grupo', 'bebida_general'); await page.fill('#catalogo-porcion', '2')
   await page.waitForSelector('text=Con 100 asistentes: 220 unidades')
+  await page.fill('#catalogo-precio', '3000')
   await page.getByRole('button', { name: 'Crear producto' }).click()
   await page.waitForSelector('text=quedó en el catálogo')
-  cierto((await page.locator('li', { hasText: 'Cerveza prueba' + sufijo }).innerText()).includes('Sin precio'), 'sin «Sin precio»')
+  cierto((await page.locator('li', { hasText: 'Cerveza prueba' + sufijo }).innerText()).includes('3.000'), 'precio en la lista')
 })
 await t('Porción mayor que la botella se rechaza; nombre repetido da 409', async () => {
   await page.getByLabel('Nombre del producto').fill('Licor prueba' + sufijo)
   await page.selectOption('#catalogo-grupo', 'bar_cocteleria'); await page.selectOption('#catalogo-tipo', 'botella_compartida')
-  await page.fill('#catalogo-volumen', '750'); await page.fill('#catalogo-tamano', '900')
+  await page.fill('#catalogo-volumen', '750'); await page.fill('#catalogo-tamano', '900'); await page.fill('#catalogo-precio', '60000')
   await page.getByRole('button', { name: 'Crear producto' }).click()
   await page.waitForSelector('text=La porción no puede ser mayor que la botella')
   await page.getByLabel('Nombre del producto').fill('Poker'); await page.fill('#catalogo-tamano', '50')
@@ -2955,17 +2956,17 @@ await t('Desactivar: sale del registro de eventos; Activar: vuelve', async () =>
   cierto((await api('/catalogo')).cuerpo.some((p) => p.nombre === 'Cerveza prueba' + sufijo), 'no volvió')
 })
 await t('Un producto ya usado en un evento no cambia de grupo/tipo (409)', async () => {
-  // SIN_PRECIO es la bebida propia de las pruebas de precios: se usó en un evento guardado (ver QA-04)
-  const usado = (await api('/catalogo')).cuerpo.find((p) => p.nombre === SIN_PRECIO)
-  const r = await api(`/catalogo/${usado.id}`, { method: 'PUT', body: { nombre: SIN_PRECIO, clasificacion: 'bar_cocteleria', tipo_calculo: 'unidad_persona', porcion_por_persona: 2, precio_unitario: 0 } })
+  // PROPIA es la bebida de las pruebas de precios: se usó en un evento guardado (ver QA-04)
+  const usado = (await api('/catalogo')).cuerpo.find((p) => p.nombre === PROPIA)
+  const r = await api(`/catalogo/${usado.id}`, { method: 'PUT', body: { nombre: PROPIA, clasificacion: 'bar_cocteleria', tipo_calculo: 'unidad_persona', porcion_por_persona: 2, precio_unitario: 3000 } })
   igual(r.estado, 409)
-  igual((await api('/catalogo')).cuerpo.find((p) => p.nombre === SIN_PRECIO).clasificacion, 'bebida_general', 'no debía cambiar de grupo:')
+  igual((await api('/catalogo')).cuerpo.find((p) => p.nombre === PROPIA).clasificacion, 'bebida_general', 'no debía cambiar de grupo:')
 })
 
 // ============ L2. Corrección: unidades por persona = entero de 1 a 10 (HU-03, HU-43 · RF-22, RN-15) ============
 grupo = 'Cor. unidades por persona (RF-22 / RN-15)'
 const MSG_UNIDADES = 'Las unidades por persona deben ser un número entero de 1 a 10'
-const nuevaBebidaCatalogo = (nombre, porcion) => api('/catalogo', { method: 'POST', body: { nombre, clasificacion: 'bebida_general', tipo_calculo: 'unidad_persona', porcion_por_persona: porcion } })
+const nuevaBebidaCatalogo = (nombre, porcion) => api('/catalogo', { method: 'POST', body: { nombre, clasificacion: 'bebida_general', tipo_calculo: 'unidad_persona', porcion_por_persona: porcion, precio_unitario: 3000 } })
 const eventoConUnidades = async (productoId, porcion) => {
   return api('/eventos', { method: 'POST', body: { nombre_evento: 'Unidades' + sufijo, fecha_evento: fechaLibre(), tipo_evento: 'Boda', duracion_horas: 5, asistentes: 100, productos: [{ producto_id: productoId, porcion_por_persona: porcion, precio_unitario: 3000 }] } })
 }
@@ -2985,9 +2986,9 @@ await t('Catálogo (API): 0 y 11 se rechazan; 1 y 10 se aceptan', async () => {
 })
 await t('Catálogo (API): editar un producto con 1,4 se rechaza', async () => {
   const p = (await api('/catalogo')).cuerpo.find((x) => x.nombre === 'Unidades 1' + sufijo)
-  const r = await api(`/catalogo/${p.id}`, { method: 'PUT', body: { nombre: p.nombre, clasificacion: 'bebida_general', tipo_calculo: 'unidad_persona', porcion_por_persona: 1.4 } })
+  const r = await api(`/catalogo/${p.id}`, { method: 'PUT', body: { nombre: p.nombre, clasificacion: 'bebida_general', tipo_calculo: 'unidad_persona', porcion_por_persona: 1.4, precio_unitario: 3000 } })
   igual(r.estado, 400)
-  igual((await api(`/catalogo/${p.id}`, { method: 'PUT', body: { nombre: p.nombre, clasificacion: 'bebida_general', tipo_calculo: 'unidad_persona', porcion_por_persona: 3 } })).estado, 200, 'entero válido:')
+  igual((await api(`/catalogo/${p.id}`, { method: 'PUT', body: { nombre: p.nombre, clasificacion: 'bebida_general', tipo_calculo: 'unidad_persona', porcion_por_persona: 3, precio_unitario: 3000 } })).estado, 200, 'entero válido:')
 })
 await t('Evento (API): 1,4, 0 y 11 se rechazan con mensaje claro y no guardan nada', async () => {
   const antes = (await api('/eventos')).cuerpo.length
@@ -3039,7 +3040,7 @@ await t('Catálogo (UI): 1,4 se rechaza con un mensaje claro y 10 se acepta', as
   await page.getByRole('button', { name: 'Crear producto' }).click()
   await page.waitForSelector(`text=${MSG_UNIDADES}`)
   cierto(!(await api('/catalogo')).cuerpo.some((x) => x.nombre === 'UI unidades' + sufijo), 'se creó con 1,4')
-  await page.fill('#catalogo-porcion', '10')
+  await page.fill('#catalogo-porcion', '10'); await page.fill('#catalogo-precio', '3000')
   await page.getByRole('button', { name: 'Crear producto' }).click()
   await page.waitForSelector('text=quedó en el catálogo')
 })
@@ -3109,6 +3110,79 @@ await t('Pantalla: la vista previa, el detalle y la edición muestran $1.320 (no
   await page.goto(`${URL}/eventos/${id}/editar`); await page.locator('#horaInicio').waitFor(); await page.waitForFunction(() => document.querySelector('#horaInicio')?.value !== '')
   await aRequerimientos(); await page.getByRole('button', { name: /^Siguiente/ }).click(); await page.getByRole('button', { name: 'Guardar cambios' }).click(); await page.waitForURL('**/eventos?evento=*')
   igual(Number((await detalleDe(id)).resumen_presupuesto.costo_total_estimado), 1320, 'total tras guardar la edición:')
+})
+
+// ============ Corrección HU-43: el precio es obligatorio y mayor que 0 al crear y editar en el catálogo (RF-50) ============
+grupo = 'HU-43 Precio obligatorio en el catálogo'
+const GRUPOS_PRECIO = [
+  ['alimento', { clasificacion: 'alimento', tipo_calculo: 'porcion_persona', porcion_por_persona: 150 }, 'Precio por kg', { '#catalogo-porcion': '150' }],
+  ['bebida_general', { clasificacion: 'bebida_general', tipo_calculo: 'unidad_persona', porcion_por_persona: 2 }, 'Precio por unidad', { '#catalogo-porcion': '2' }],
+  ['bar_cocteleria', { clasificacion: 'bar_cocteleria', tipo_calculo: 'botella_compartida', volumen_botella_ml: 750, tamano_porcion_ml: 50 }, 'Precio por botella', { '#catalogo-volumen': '750', '#catalogo-tamano': '50' }]
+]
+const enCatalogo = async (nombre) => (await api('/catalogo?incluir_inactivos=true')).cuerpo.find((p) => p.nombre === nombre)
+const errorDePrecio = (texto) => page.locator('#catalogo-precio-error', { hasText: texto }).waitFor()
+for (const [grupoCat, datos] of GRUPOS_PRECIO) {
+  await t(`API · ${grupoCat}: sin precio o con 0 no se crea ni se edita; con precio sí`, async () => {
+    const body = { nombre: `Precio ${grupoCat}` + sufijo, ...datos }
+    for (const precio of [undefined, null, '', 0, -5, '12000']) {
+      const r = await api('/catalogo', { method: 'POST', body: { ...body, precio_unitario: precio } })
+      igual(r.estado, 400, `crear con ${JSON.stringify(precio)}:`); cierto(/precio/i.test(r.cuerpo.detalle), r.cuerpo.detalle)
+    }
+    cierto(!(await enCatalogo(body.nombre)), 'se creó sin precio')
+    const creado = await api('/catalogo', { method: 'POST', body: { ...body, precio_unitario: 12000 } })
+    igual(creado.estado, 201, 'crear con precio:')
+    for (const precio of [undefined, null, '', 0, -5]) {
+      igual((await api(`/catalogo/${creado.cuerpo.id}`, { method: 'PUT', body: { ...body, precio_unitario: precio } })).estado, 400, `editar con ${JSON.stringify(precio)}:`)
+    }
+    igual(Number((await enCatalogo(body.nombre)).precio_unitario), 12000, 'el precio cambió:')
+    igual((await api(`/catalogo/${creado.cuerpo.id}`, { method: 'PUT', body: { ...body, precio_unitario: 15000 } })).estado, 200, 'editar con precio:')
+    igual(Number((await enCatalogo(body.nombre)).precio_unitario), 15000, 'precio nuevo:')
+  })
+}
+for (const [grupoCat, , etiqueta, campos] of GRUPOS_PRECIO) {
+  await t(`Pantalla · ${grupoCat}: el campo no dice «(opcional)», el mensaje sale junto al precio y no se guarda`, async () => {
+    const nombre = `Pantalla precio ${grupoCat}` + sufijo
+    await page.goto(`${URL}/catalogo`)
+    await page.getByLabel('Nombre del producto').fill(nombre)
+    await page.selectOption('#catalogo-grupo', grupoCat)
+    if (campos['#catalogo-volumen'] && await page.locator('#catalogo-tipo').isEnabled()) await page.selectOption('#catalogo-tipo', 'botella_compartida')
+    for (const [campo, valor] of Object.entries(campos)) await page.fill(campo, valor)
+    igual((await page.locator('label[for="catalogo-precio"]').innerText()).trim(), etiqueta, 'etiqueta:')
+    await page.waitForSelector('text=escribe el precio para ver el costo')
+    await page.getByRole('button', { name: 'Crear producto' }).click()
+    await errorDePrecio('Indica el precio.')
+    await page.fill('#catalogo-precio', '0'); await errorDePrecio('El precio debe ser mayor que 0.')
+    await page.getByRole('button', { name: 'Crear producto' }).click()
+    cierto(!(await enCatalogo(nombre)), 'se creó sin precio o con 0')
+    await page.fill('#catalogo-precio', '8000'); await page.getByRole('button', { name: 'Crear producto' }).click()
+    await page.waitForSelector('text=quedó en el catálogo')
+    igual(Number((await enCatalogo(nombre)).precio_unitario), 8000, 'precio guardado:')
+  })
+}
+await t('Pantalla · editar: no se puede borrar el precio ni dejarlo en 0', async () => {
+  const nombre = 'Pantalla precio alimento' + sufijo
+  await page.goto(`${URL}/catalogo`)
+  await page.getByRole('button', { name: 'Editar ' + nombre }).click()
+  for (const [valor, mensaje] of [['', 'Indica el precio.'], ['0', 'El precio debe ser mayor que 0.']]) {
+    await page.fill('#catalogo-precio', valor); await page.getByRole('button', { name: 'Guardar cambios' }).click()
+    await errorDePrecio(mensaje)
+  }
+  igual(Number((await enCatalogo(nombre)).precio_unitario), 8000, 'el precio cambió:')
+  await page.fill('#catalogo-precio', '9500'); await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await page.waitForSelector('text=actualizado')
+  igual(Number((await enCatalogo(nombre)).precio_unitario), 9500, 'precio nuevo:')
+})
+await t('Pantalla · un producto antiguo sin precio pide escribirlo para guardar', async () => {
+  // Solo existen en bases con productos de antes de la corrección (el script del catálogo colombiano los deja así)
+  const antiguo = (await api('/catalogo')).cuerpo.find((p) => Number(p.precio_unitario) === 0)
+  if (!antiguo) return 'no hay productos sin precio en esta base: no aplica'
+  await page.goto(`${URL}/catalogo`)
+  await page.getByRole('button', { name: 'Editar ' + antiguo.nombre, exact: true }).click()
+  igual(await page.locator('#catalogo-precio').inputValue(), '', 'campo:')
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await errorDePrecio('Indica el precio.')
+  igual(Number((await enCatalogo(antiguo.nombre)).precio_unitario), 0, 'cambió:')
+  return antiguo.nombre
 })
 
 // ============ M. Transversales ============

@@ -121,7 +121,7 @@ Si el número de asistentes está fuera del rango permitido, el campo lo avisa d
 
 ### Catálogo
 
-Aquí se mantienen los productos que se ofrecen al registrar un evento. Cada uno lleva cómo se calcula (gramos por persona, unidades por persona o botella compartida) y, opcionalmente, su precio; mientras se escribe, una vista previa muestra cuánto saldría con 100 asistentes. Los productos no se borran: se desactivan, y los eventos ya guardados conservan sus cantidades y costos.
+Aquí se mantienen los productos que se ofrecen al registrar un evento. Cada uno lleva cómo se calcula (gramos por persona, unidades por persona o botella compartida) y su precio, **obligatorio y mayor que 0** tanto al crearlo como al editarlo (HU-43); mientras se escribe, una vista previa muestra cuánto saldría con 100 asistentes. Los productos no se borran: se desactivan, y los eventos ya guardados conservan sus cantidades y costos.
 
 ![Pantalla de catálogo](docs/imagenes/catalogo.png)
 

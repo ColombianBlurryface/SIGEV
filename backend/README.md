@@ -103,7 +103,7 @@ Corre con el ejecutor de pruebas que trae Node (`node --test`) los cálculos pur
 - **34 elementos de inventario base** (mobiliario y vajilla) con cantidad 0, para registrar las cantidades reales con «Actualizar» o «Adquisición».
 - Renombra productos que ya existían para no duplicarlos.
 
-Se puede ejecutar varias veces: no duplica nada y no pisa precios escritos desde la pantalla Catálogo. **Todos los productos nuevos quedan sin precio**; las porciones y presentaciones son las habituales y se ajustan desde el Catálogo. Incluye, comentada, una limpieza opcional de los datos de prueba marcados con «(borrar)».
+Se puede ejecutar varias veces: no duplica nada y no pisa precios escritos desde la pantalla Catálogo. **Todos los productos nuevos quedan sin precio** (hay que escribírselo desde el Catálogo, donde es obligatorio para guardar); las porciones y presentaciones son las habituales y se ajustan desde el Catálogo. Incluye, comentada, una limpieza opcional de los datos de prueba marcados con «(borrar)».
 
 ---
 
@@ -264,7 +264,7 @@ Con `?incluir_inactivos=true` también llegan los productos desactivados (lo usa
 
 #### `POST /api/catalogo`
 
-Crea un producto. `precio_unitario` es opcional: sin precio queda en `0` y se escribe después (en la pantalla de Catálogo o al registrar el evento). Los datos dependen de cómo se consume:
+Crea un producto. `precio_unitario` es **obligatorio y mayor que 0** (HU-43 · RF-50): un número de `0.01` a `100000000`; si falta, es `0` o no es un número, responde `400`. Los datos dependen de cómo se consume:
 
 ```json
 { "nombre": "Cerveza Águila 330 ml", "clasificacion": "bebida_general",
@@ -286,7 +286,7 @@ La unidad de medida se deduce del tipo. Los números deben enviarse como número
 
 #### `PUT /api/catalogo/:id`
 
-Edita un producto; se envían todos los campos, igual que al crearlo. Si el producto **ya se usó en algún evento**, no se puede cambiar su `clasificacion` ni su `tipo_calculo` (`409`); sí el nombre, las porciones y el precio. Los eventos ya guardados conservan sus cantidades y costos.
+Edita un producto; se envían todos los campos, igual que al crearlo (el precio sigue siendo obligatorio, así que un producto antiguo sin precio necesita uno para poder editarse). Si el producto **ya se usó en algún evento**, no se puede cambiar su `clasificacion` ni su `tipo_calculo` (`409`); sí el nombre, las porciones y el precio. Los eventos ya guardados conservan sus cantidades y costos.
 
 #### `PUT /api/catalogo/:id/receta` y `GET /api/catalogo/:id/receta` (HU-46 · RF-54)
 
