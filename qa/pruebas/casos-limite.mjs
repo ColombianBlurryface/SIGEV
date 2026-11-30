@@ -185,8 +185,8 @@ await caso('Evento con id texto', [400], async () => m(await call('/eventos/abc'
 await caso('Evento con id gigante', [400, 404], async () => m(await call('/eventos/99999999999999999999')))
 await caso('Catálogo: grupo inválido en el filtro', [400], async () => m(await call('/catalogo?clasificacion=xyz')))
 await caso('Catálogo: producto con id texto', [400, 404], async () => m(await call('/catalogo/abc')))
-await caso('Catálogo: alimento de 90 kg por persona', [400], async () => m(await call('/catalogo', { method: 'POST', body: { nombre: n('Pesado'), clasificacion: 'alimento', tipo_calculo: 'porcion_persona', porcion_por_persona: 90000 } })))
-await caso('Catálogo: botella de 100 litros', [400], async () => m(await call('/catalogo', { method: 'POST', body: { nombre: n('Botellón'), clasificacion: 'bebida_general', tipo_calculo: 'botella_compartida', volumen_botella_ml: 100000, tamano_porcion_ml: 125 } })))
+await caso('Catálogo: alimento de 90 kg por persona', [400], async () => m(await call('/catalogo', { method: 'POST', body: { nombre: n('Pesado'), clasificacion: 'alimento', tipo_calculo: 'porcion_persona', porcion_por_persona: 90000, precio_unitario: 1000 } })))
+await caso('Catálogo: botella de 100 litros', [400], async () => m(await call('/catalogo', { method: 'POST', body: { nombre: n('Botellón'), clasificacion: 'bebida_general', tipo_calculo: 'botella_compartida', volumen_botella_ml: 100000, tamano_porcion_ml: 125, precio_unitario: 1000 } })))
 
 console.log('\n== Concurrencia en el registro de eventos')
 await caso('30 registros simultáneos en la misma fecha: entran 3 como máximo', [3], async () => {
@@ -262,7 +262,7 @@ await caso('Cocineros con 601 asistentes (sobre el máximo del evento)', [400], 
 await caso('Cocineros con 40,5 asistentes (decimal)', [400], async () => m(await call('/eventos', { method: 'POST', body: ev({ asistentes: 40.5 }) })))
 
 console.log('\n== HU-46: recetas de platos (RF-54) · entradas raras')
-const platoLimite = (await call('/catalogo', { method: 'POST', body: { nombre: n('Plato límite'), clasificacion: 'alimento', tipo_calculo: 'porcion_persona', porcion_por_persona: 100 } })).c
+const platoLimite = (await call('/catalogo', { method: 'POST', body: { nombre: n('Plato límite'), clasificacion: 'alimento', tipo_calculo: 'porcion_persona', porcion_por_persona: 100, precio_unitario: 1000 } })).c
 const ingLim = (o = {}) => ({ nombre_ingrediente: n('Ing'), unidad_compra: 'kilo', cantidad_porcion: 50, unidad_porcion: 'gramo', ...o })
 const recetaLim = async (lineas, cuerpo) => m(await call(`/catalogo/${platoLimite.id}/receta`, { method: 'PUT', body: cuerpo ?? { ingredientes: lineas } }))
 await caso('Receta con ingrediente de nombre HTML (se guarda como texto)', [200], async () => recetaLim([ingLim({ nombre_ingrediente: n('<img src=x onerror=alert(1)>') })]))
@@ -367,7 +367,7 @@ await caso('Calcular licor con coctel_id de texto, gigante, inexistente, nulo o 
 await caso('Calcular licor sin cócteles da lista vacía (200)', [200], async () => calc({ asistentes: 100, cocteles: [] }))
 
 console.log('\n== Límites de ml, gramos y precio en catálogo y eventos (15.000 ml / 15.000 g)')
-async function catalogoPost(o) { return m(await call('/catalogo', { method: 'POST', body: { nombre: n('Límite ' + Math.random().toString(36).slice(2, 7)), ...o } })) }
+async function catalogoPost(o) { return m(await call('/catalogo', { method: 'POST', body: { nombre: n('Límite ' + Math.random().toString(36).slice(2, 7)), precio_unitario: 1000, ...o } })) }
 for (const [vol, esperado] of [[15000, 400], [5001, 400], [5000, 201]]) await caso(`Catálogo: botella de ${vol} ml`, [esperado], async () => catalogoPost({ clasificacion: 'bebida_general', tipo_calculo: 'botella_compartida', volumen_botella_ml: vol, tamano_porcion_ml: 100 }))
 await caso('Catálogo: porción de 15000 ml', [400], async () => catalogoPost({ clasificacion: 'bebida_general', tipo_calculo: 'botella_compartida', volumen_botella_ml: 750, tamano_porcion_ml: 15000 }))
 for (const [g, esperado] of [[15000, 400], [1001, 400], [1000, 201]]) await caso(`Catálogo: alimento de ${g} g por persona`, [esperado], async () => catalogoPost({ clasificacion: 'alimento', tipo_calculo: 'porcion_persona', porcion_por_persona: g }))

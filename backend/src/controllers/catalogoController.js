@@ -33,6 +33,7 @@ const UNIDAD_POR_TIPO = {
 
 const LIMITE_NUMERO = 100000; // gramos, unidades o mililitros: más que esto es casi seguro un error
 const LIMITE_PRECIO = 100000000;
+const PRECIO_MINIMO = 0.01;   // la columna guarda 2 decimales: menos que esto quedaría en 0
 const LIMITE_GRAMOS = 1000;   // un alimento no pasa de 1 kg por persona
 const LIMITE_BOTELLA_ML = 5000; // la botella más grande que se maneja: 5 litros
 
@@ -62,12 +63,6 @@ const validarProducto = (body) => {
       error: `Para ${clasificacion} el tipo de cálculo debe ser uno de: ${TIPOS_POR_CLASIFICACION[clasificacion].join(', ')}.`
     };
   }
-  // El precio es opcional: sin precio queda en 0 y se escribe después (desde el catálogo o al registrar el evento)
-  const precio = precio_unitario === undefined || precio_unitario === null ? 0 : precio_unitario;
-  if (typeof precio !== 'number' || !Number.isFinite(precio) || precio < 0 || precio > LIMITE_PRECIO) {
-    return { error: 'El precio debe ser un número mayor o igual a 0.' };
-  }
-
   let porcion = 0;
   let volumen = 0;
   let tamano = 0;
@@ -93,6 +88,14 @@ const validarProducto = (body) => {
     porcion = porcion_por_persona;
   }
 
+  // El precio es obligatorio al crear y al editar (HU-43 · RF-50): sin él, el producto sumaría $0 en los eventos
+  if (precio_unitario === undefined || precio_unitario === null || precio_unitario === '') {
+    return { error: 'El precio es obligatorio.' };
+  }
+  if (typeof precio_unitario !== 'number' || !Number.isFinite(precio_unitario) || precio_unitario < PRECIO_MINIMO || precio_unitario > LIMITE_PRECIO) {
+    return { error: 'El precio debe ser un número mayor que 0 y de máximo 100.000.000.' };
+  }
+
   return {
     valores: {
       nombre,
@@ -102,7 +105,7 @@ const validarProducto = (body) => {
       unidad: UNIDAD_POR_TIPO[tipo_calculo],
       volumen,
       tamano,
-      precio
+      precio: precio_unitario
     }
   };
 };
