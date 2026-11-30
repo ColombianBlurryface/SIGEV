@@ -28,7 +28,9 @@ export function calcularProducto(producto: ProductoCatalogo, porcion: number, as
     const enKilos = totalGramos >= 1000
     const neto = enKilos ? totalGramos / 1000 : totalGramos
     const conMargen = Number((neto * MARGEN_SEGURIDAD).toFixed(2))
-    return { neto, conMargen, unidad: enKilos ? 'kg' : 'g', costo: conMargen * precio }
+    // El precio es por kilo (HU-20): lo que se entrega en gramos se pasa a kilos antes de multiplicar
+    const costo = enKilos ? conMargen * precio : (conMargen * precio) / 1000
+    return { neto, conMargen, unidad: enKilos ? 'kg' : 'g', costo }
   }
 
   // Unidades por persona (ej. 2 cervezas por persona). Se redondea hacia arriba: no se compran medias unidades.

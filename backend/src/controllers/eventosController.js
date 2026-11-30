@@ -111,7 +111,11 @@ const guardarProductosEvento = async (client, eventoId, asistentes, productos) =
       unidadEntrega = 'botellas';
     }
 
-    const costoEstimado = cantidadConMargen * precioUnitario;
+    // El precio de un alimento es por kilo (HU-20): lo que se entrega en gramos se pasa a kilos antes de multiplicar.
+    const enGramos = prod.tipo_calculo === 'porcion_persona' && unidadEntrega === 'g';
+    const costoEstimado = enGramos
+      ? (cantidadConMargen * precioUnitario) / 1000
+      : cantidadConMargen * precioUnitario;
 
     const queryProdEvento = `
       INSERT INTO evento_productos 
@@ -558,8 +562,11 @@ const obtenerDetalleEvento = async (req, res) => {
         ep.cantidad_neta,
         ep.cantidad_con_margen,
         ep.unidad_entrega,
+        -- Precio con el que se calculó el costo; en los alimentos entregados en gramos se devuelve por kilo (HU-20)
         CASE WHEN ep.cantidad_con_margen > 0
-          THEN ROUND(ep.costo_estimado / ep.cantidad_con_margen, 2)
+          THEN ROUND(ep.costo_estimado
+                 * CASE WHEN cp.tipo_calculo = 'porcion_persona' AND ep.unidad_entrega = 'g' THEN 1000 ELSE 1 END
+                 / ep.cantidad_con_margen, 2)
           ELSE cp.precio_unitario END AS precio_unitario,
         ep.costo_estimado
       FROM evento_productos ep

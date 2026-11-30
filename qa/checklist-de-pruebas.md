@@ -271,6 +271,17 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 🤖 **Sin historial:** un cocinero quitado del evento ya no aparece (y si se vuelve a asignar entra «por confirmar»); eliminarlo del personal borra sus asignaciones de todos los eventos.
 - [ ] 👀 Probado primero en QA y después en producción.
 
+### Corrección HU-20 / HU-15 · Costo de los alimentos en gramos
+
+> **SQL de datos** ([`docs/sql-hu-20-costo-gramos.sql`](../docs/sql-hu-20-costo-gramos.sql)): va **después** de desplegar el código y arregla los costos ya guardados.
+
+- [ ] 🤖 **Menos de 1 kg:** con un alimento a $12.000/kg, 1 g × 100 asistentes → 110 g y **$1.320**; 5 g × 120 → 660 g y $7.920; 8 g × 120 → 1.056 g y $12.672.
+- [ ] 🤖 **Límite de 1 kg:** 10 g × 100 asistentes → 1,1 kg y $13.200.
+- [ ] 🤖 **Cantidades grandes, igual que antes:** 200 g × 120 asistentes a $54.000/kg → 26,4 kg y $1.425.600.
+- [ ] 🤖👀 **Total y pantalla:** la vista previa, el detalle (pestañas «Alimentos y bebidas» y «Costo») y el total del evento muestran el valor corregido, y editar y guardar el evento no lo cambia.
+- [ ] 👀 Después de correr el SQL, el evento «QA-HU50 Evento editado» muestra $451.320 de costo total.
+- [ ] 👀 Probado primero en QA y después en producción.
+
 ### HU-28 · Asignar meseros a un evento (RF-35)
 
 > Requiere la tabla `evento_personal` (SQL en `docs/sql-hu-28-asignacion-meseros.sql` para QA y producción).

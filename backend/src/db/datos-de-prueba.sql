@@ -173,10 +173,12 @@ WHERE NOT EXISTS (SELECT 1 FROM eventos e WHERE e.nombre_evento = v.nombre);
 --      · por unidad: asistentes × unidades por persona; +10 % redondeado hacia arriba
 --      · por botella compartida: asistentes ÷ (botella ÷ porción); +10 % redondeado hacia arriba
 --    El valor unitario es el del catálogo si ya tiene precio; si no, el que va escrito aquí (como al escribirlo
---    en el registro del evento). El costo es la cantidad con margen × valor unitario.
+--    en el registro del evento). El costo es la cantidad con margen × valor unitario; el de los alimentos es
+--    por kilo, así que lo que queda en gramos se divide entre 1.000.
 INSERT INTO evento_productos
     (evento_id, producto_id, porcion_por_persona, cantidad_neta, cantidad_con_margen, unidad_entrega, costo_estimado, componentes_menu)
-SELECT e.id, c.id, p.porcion, n.neto, m.con_margen, n.unidad, m.con_margen * COALESCE(NULLIF(c.precio_unitario, 0), v.precio), v.componentes
+SELECT e.id, c.id, p.porcion, n.neto, m.con_margen, n.unidad, m.con_margen * COALESCE(NULLIF(c.precio_unitario, 0), v.precio)
+       / CASE WHEN c.tipo_calculo = 'porcion_persona' AND n.unidad = 'g' THEN 1000 ELSE 1 END, v.componentes
 FROM (VALUES
     ('[Demo] Boda Martínez & Gómez',      'Medallones de Lomo de Res',       45000, 'Salsa de vino tinto, puré rústico'),
     ('[Demo] Boda Martínez & Gómez',      'Arroz Verde con Almendras',       12000, NULL),
