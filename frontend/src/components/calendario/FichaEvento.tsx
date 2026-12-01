@@ -10,12 +10,12 @@ import { fechaDe, fechaLarga, rangoHorario } from '@/lib/calendario'
 import { ESTADOS_EVENTO } from '@/lib/estadosEvento'
 import { capitalizar, formatearNumero } from '@/lib/formato'
 import { cn } from '@/lib/utils'
-import type { EventoListado } from '@/types/evento'
+import type { EventoCalendario } from '@/types/evento'
 import { BalanceFicha } from './BalanceFicha'
 import { Emergente, type Ancla } from './Emergente'
 
 interface FichaEventoProps {
-  evento: EventoListado
+  evento: EventoCalendario
   ancla: Ancla
   onCerrar: () => void
   onVerDetalle: () => void

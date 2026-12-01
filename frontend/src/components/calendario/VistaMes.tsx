@@ -12,7 +12,7 @@ import {
 import { ESTADOS_EVENTO } from '@/lib/estadosEvento'
 import { hoyIso } from '@/lib/formato'
 import { cn } from '@/lib/utils'
-import type { EventoListado } from '@/types/evento'
+import type { EventoCalendario } from '@/types/evento'
 import type { Ancla } from './Emergente'
 import { EtiquetaEvento, EtiquetaLleno, FilaEvento, type AbrirEvento } from './FilaEvento'
 
@@ -20,14 +20,14 @@ import { EtiquetaEvento, EtiquetaLleno, FilaEvento, type AbrirEvento } from './F
 const VISIBLES_POR_CASILLA = 3
 
 /** Los eventos que se dibujan en la casilla: si no caben todos, los activos tienen prioridad sobre los cancelados. */
-function visiblesEnCasilla(eventos: EventoListado[]) {
+function visiblesEnCasilla(eventos: EventoCalendario[]) {
   const activosPrimero = [...eventos].sort((a, b) => Number(a.estado === 'cancelado') - Number(b.estado === 'cancelado'))
   return activosPrimero.slice(0, VISIBLES_POR_CASILLA).sort(compararEventos)
 }
 
 interface VistaMesProps {
   foco: string
-  porFecha: Map<string, EventoListado[]>
+  porFecha: Map<string, EventoCalendario[]>
   activos: Map<string, number>
   resaltado: number | null
   onAbrirEvento: AbrirEvento

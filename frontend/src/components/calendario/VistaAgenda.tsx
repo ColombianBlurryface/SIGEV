@@ -6,12 +6,12 @@ import { Card } from '@/components/ui/card'
 import { diaCorto, diaLleno, fechaLarga, mesCorto, mesLargo, mismoMes, numeroDeDia } from '@/lib/calendario'
 import { hoyIso } from '@/lib/formato'
 import { cn } from '@/lib/utils'
-import type { EventoListado } from '@/types/evento'
+import type { EventoCalendario } from '@/types/evento'
 import { EtiquetaLleno, FilaEvento, type AbrirEvento } from './FilaEvento'
 
 interface VistaAgendaProps {
   foco: string
-  porFecha: Map<string, EventoListado[]>
+  porFecha: Map<string, EventoCalendario[]>
   activos: Map<string, number>
   resaltado: number | null
   onAbrirEvento: AbrirEvento

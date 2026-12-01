@@ -1,5 +1,6 @@
 /**
  * Carga la lista de eventos desde la API y expone { eventos, cargando, error, recargar }.
+ * Con habilitado = false no pide nada hasta que se necesite.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '@/services/api'
@@ -19,11 +20,12 @@ interface Resultado {
  *   intento actual, significa que todavía está cargando.
  * - "activo" evita guardar una respuesta que llegó tarde, cuando el componente ya cambió o se cerró.
  */
-export function useEventos() {
+export function useEventos(habilitado = true) {
   const [intento, setIntento] = useState(0)
   const [resultado, setResultado] = useState<Resultado | null>(null)
 
   useEffect(() => {
+    if (!habilitado) return
     let activo = true
 
     eventosService
@@ -40,10 +42,10 @@ export function useEventos() {
     return () => {
       activo = false
     }
-  }, [intento])
+  }, [intento, habilitado])
 
   const recargar = useCallback(() => setIntento((n) => n + 1), [])
-  const cargando = resultado?.intento !== intento
+  const cargando = habilitado && resultado?.intento !== intento
 
   return {
     eventos: resultado?.eventos ?? [],

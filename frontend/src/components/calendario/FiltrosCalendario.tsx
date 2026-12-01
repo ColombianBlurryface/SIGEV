@@ -4,11 +4,11 @@
  */
 import { ESTADOS_EVENTO, ORDEN_ESTADOS } from '@/lib/estadosEvento'
 import { cn } from '@/lib/utils'
-import type { EventoListado } from '@/types/evento'
+import type { EventoCalendario } from '@/types/evento'
 import type { FiltroEstado } from '@/components/eventos/FiltrosEventos'
 
 interface FiltrosCalendarioProps {
-  eventosDelPeriodo: EventoListado[]
+  eventosDelPeriodo: EventoCalendario[]
   estado: FiltroEstado
   onEstado: (estado: FiltroEstado) => void
   verCancelados: boolean

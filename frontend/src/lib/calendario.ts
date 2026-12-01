@@ -8,8 +8,8 @@ import { capitalizar, hoyIso } from './formato'
 import {
   calcularFin, de24Horas, ETIQUETA_PERIODO, HORA_INICIO_MAX, HORA_INICIO_MAX_TXT, HORA_INICIO_MIN, HORA_VALIDA, horaActual,
 } from './horario'
-import { fechaMaxima, MAX_EVENTOS_POR_FECHA } from './reglasEvento'
-import type { EventoListado } from '@/types/evento'
+import { BUFFET_DESDE, fechaMaxima, MAX_EVENTOS_POR_FECHA } from './reglasEvento'
+import type { EventoCalendario, EventoDeCalendarioApi } from '@/types/evento'
 
 export type VistaCalendario = 'mes' | 'semana' | 'dia' | 'agenda'
 
@@ -27,7 +27,7 @@ const dos = (n: number) => String(n).padStart(2, '0')
 
 export const aDate = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`)
 export const aIso = (fecha: Date) => `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}`
-export const fechaDe = (evento: EventoListado) => evento.fecha_evento.slice(0, 10)
+export const fechaDe = (evento: EventoCalendario) => evento.fecha_evento.slice(0, 10)
 export const numeroDeDia = (iso: string) => Number(iso.slice(8, 10))
 export const mismoMes = (a: string, b: string) => a.slice(0, 7) === b.slice(0, 7)
 export const esFinDeSemana = (iso: string) => [0, 6].includes(aDate(iso).getDay())
@@ -82,6 +82,29 @@ export function estaEnPeriodo(fecha: string, foco: string, vista: VistaCalendari
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Datos del servidor
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Del formato del endpoint al que usan las vistas. La fecha y la hora se toman del texto, sin convertir zonas horarias. */
+export const aEventoCalendario = (evento: EventoDeCalendarioApi): EventoCalendario => ({
+  id: Number(evento.id),
+  nombre_evento: evento.title,
+  fecha_evento: evento.start.slice(0, 10),
+  hora_inicio: evento.all_day ? null : evento.start.slice(11, 16),
+  duracion_horas: String(evento.duration_hours),
+  tipo_evento: evento.event_type,
+  estado: evento.status,
+  asistentes: evento.guest_count,
+  es_modalidad_buffet: evento.guest_count >= BUFFET_DESDE,
+})
+
+/** Las fechas que se piden al servidor: la rejilla completa del mes, que incluye cualquiera de sus semanas y días. */
+export function rangoDelMes(foco: string) {
+  const semanas = semanasDelMes(foco)
+  return { desde: semanas[0][0], hasta: semanas[semanas.length - 1][6] }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Textos de fechas
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -127,7 +150,7 @@ export function hora12(hora24: string) {
 export const horaBreve = (hora24: string | null) => (hora24 ? hora12(hora24).replace(':00 ', ' ') : 'Sin hora')
 
 /** «7:00 – 11:00 p. m.», «11:00 a. m. – 2:00 p. m.», con «(+1 día)» si termina al día siguiente. */
-export function rangoHorario(evento: EventoListado) {
+export function rangoHorario(evento: EventoCalendario) {
   if (!evento.hora_inicio) return 'Sin hora de inicio'
   const fin = calcularFin(evento.hora_inicio, Number(evento.duracion_horas))
   if (!fin) return hora12(evento.hora_inicio)
@@ -138,14 +161,14 @@ export function rangoHorario(evento: EventoListado) {
 }
 
 /** Minutos desde la medianoche en que empieza el evento, o null si no tiene hora (eventos antiguos). */
-export function minutoDeInicio(evento: EventoListado) {
+export function minutoDeInicio(evento: EventoCalendario) {
   const hora = evento.hora_inicio?.slice(0, 5)
   if (!hora || !HORA_VALIDA.test(hora)) return null
   const [h, m] = hora.split(':').map(Number)
   return h * 60 + m
 }
 
-export const minutoFin = (evento: EventoListado) => (minutoDeInicio(evento) ?? 0) + Math.round(Number(evento.duracion_horas) * 60)
+export const minutoFin = (evento: EventoCalendario) => (minutoDeInicio(evento) ?? 0) + Math.round(Number(evento.duracion_horas) * 60)
 
 /** Una hora del día (en minutos) sirve como hora de inicio de un evento nuevo (RN-23): de 8:00 a. m. a 9:00 p. m. */
 export function horaPermitida(minutos: number) {
@@ -158,11 +181,11 @@ export function horaPermitida(minutos: number) {
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** Orden dentro del calendario: por fecha y por hora; los que no tienen hora van primero. */
-export const compararEventos = (a: EventoListado, b: EventoListado) =>
+export const compararEventos = (a: EventoCalendario, b: EventoCalendario) =>
   fechaDe(a).localeCompare(fechaDe(b)) || (minutoDeInicio(a) ?? -1) - (minutoDeInicio(b) ?? -1) || a.id - b.id
 
-export function agruparPorFecha(eventos: EventoListado[]) {
-  const grupos = new Map<string, EventoListado[]>()
+export function agruparPorFecha(eventos: EventoCalendario[]) {
+  const grupos = new Map<string, EventoCalendario[]>()
   for (const evento of [...eventos].sort(compararEventos)) {
     const fecha = fechaDe(evento)
     grupos.set(fecha, [...(grupos.get(fecha) ?? []), evento])
@@ -171,7 +194,7 @@ export function agruparPorFecha(eventos: EventoListado[]) {
 }
 
 /** Cuántos eventos activos (no cancelados) hay en cada fecha. Se calcula con todos los eventos, sin importar los filtros. */
-export function contarActivos(eventos: EventoListado[]) {
+export function contarActivos(eventos: EventoCalendario[]) {
   const conteo = new Map<string, number>()
   for (const evento of eventos) {
     if (evento.estado !== 'cancelado') conteo.set(fechaDe(evento), (conteo.get(fechaDe(evento)) ?? 0) + 1)
@@ -199,9 +222,9 @@ export const horaYaPaso = (fecha: string, hora: string) => fecha === hoyIso() &&
  * Reparte en columnas los eventos de un día que se cruzan en el horario, para que en Semana y Día se vean lado a lado.
  * Devuelve, para cada evento, su columna y cuántas columnas tiene el grupo que se cruza.
  */
-export function repartirEnColumnas(eventos: EventoListado[]) {
-  const resultado: { evento: EventoListado; columna: number; columnas: number }[] = []
-  let grupo: { evento: EventoListado; columna: number }[] = []
+export function repartirEnColumnas(eventos: EventoCalendario[]) {
+  const resultado: { evento: EventoCalendario; columna: number; columnas: number }[] = []
+  let grupo: { evento: EventoCalendario; columna: number }[] = []
   let finDeColumnas: number[] = []
   let finDelGrupo = -1
 
@@ -230,7 +253,7 @@ export function repartirEnColumnas(eventos: EventoListado[]) {
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** Nombre completo del evento para los lectores de pantalla y como ayuda al pasar el cursor. */
-export const describirEvento = (evento: EventoListado) =>
+export const describirEvento = (evento: EventoCalendario) =>
   `${evento.nombre_evento}, ${rangoHorario(evento)}, ${ESTADOS_EVENTO[evento.estado]?.etiqueta ?? evento.estado}`
 
 /**

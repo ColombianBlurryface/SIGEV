@@ -5,12 +5,12 @@
 import { Card } from '@/components/ui/card'
 import { diaLleno, fechaDe, mesCorto, mesLargo, mismoMes, numeroDeDia } from '@/lib/calendario'
 import { formatearNumero } from '@/lib/formato'
-import type { EventoListado } from '@/types/evento'
+import type { EventoCalendario } from '@/types/evento'
 
 const unir = (textos: string[]) =>
   textos.length <= 1 ? (textos[0] ?? '') : `${textos.slice(0, -1).join(', ')} y ${textos[textos.length - 1]}`
 
-export function ResumenMes({ eventos, activos, foco }: { eventos: EventoListado[]; activos: Map<string, number>; foco: string }) {
+export function ResumenMes({ eventos, activos, foco }: { eventos: EventoCalendario[]; activos: Map<string, number>; foco: string }) {
   const delMes = eventos.filter((e) => e.estado !== 'cancelado' && mismoMes(fechaDe(e), foco))
   const asistentes = delMes.reduce((total, e) => total + e.asistentes, 0)
   const confirmados = delMes.filter((e) => e.estado === 'confirmado').length
