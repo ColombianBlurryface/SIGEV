@@ -2347,6 +2347,18 @@ await t('HU-53: con un evento grande (muchos alimentos, bebidas y servicios) tod
   await ventanaDetalle().getByRole('button', { name: 'Cerrar el detalle del evento' }).click(); await ventanaDetalle().waitFor({ state: 'detached' })
   const libre = await page.evaluate(() => getComputedStyle(document.querySelector('main')).overflowY); cierto(libre !== 'hidden', 'la página quedó congelada al cerrar: ' + libre)
 })
+await t('HU-51: el aviso «Estado actualizado» sigue a la vista después de que la lista se vuelve a cargar, y se reemplaza en el siguiente cambio', async () => {
+  const ev = await eventoConTodo('Ventana aviso'); await page.goto(`${URL}/eventos?evento=${ev.id}`); await ventanaDetalle().waitFor()
+  const cambiarA = async (estado, etiqueta) => {
+    const lista = page.waitForResponse((r) => r.url() === `${API}/eventos` && r.request().method() === 'GET')
+    await ventanaDetalle().getByLabel('Estado del evento').selectOption(estado); await lista
+    await page.waitForTimeout(800) // tiempo para que la ventana se actualice con la lista nueva
+    cierto(await ventanaDetalle().getByText(`Estado actualizado a «${etiqueta}».`).isVisible(), `el aviso de «${etiqueta}» desapareció`)
+  }
+  await cambiarA('confirmado', 'Confirmado')
+  await cambiarA('planificacion', 'Planificación')
+  igual(await ventanaDetalle().getByText(/Estado actualizado a/).count(), 1, 'avisos a la vista:')
+})
 
 // ============ HU-33 · Fecha límite de los recursos del balance (RF-42) ============
 grupo = 'HU-33 Fecha límite de los recursos del balance (RF-42)'
