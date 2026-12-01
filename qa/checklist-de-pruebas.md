@@ -294,7 +294,7 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 🤖👀 **Ficha:** en **Calendario**, al tocar un evento salen su tipo, sus asistentes y el estado de su balance logístico.
 - [ ] 🤖👀 **Con faltantes:** dice «Faltan N de M recursos» con la barra de avance, y el número coincide con la ventana del balance.
 - [ ] 🤖👀 **Completo:** con todos los recursos disponibles dice «Todo cubierto» (100 %).
-- [ ] 🤖👀 **Sin configurar:** un evento sin alimentos, bebidas, mobiliario, servicios ni personal asignado lo dice.
+- [ ] 🤖👀 **Sin configurar:** un evento sin alimentos, bebidas, mobiliario, servicios ni personal asignado lo dice. Un evento que solo tiene servicios contratados ya cuenta como configurado.
 - [ ] 🤖👀 **Cancelado:** dice «No aplica» y no ofrece «Ver balance».
 - [ ] 🤖👀 **Accesos:** «Ver balance» abre el balance (si faltan recursos, filtrado en «Solo faltantes») y «Ver detalle» abre la ventana del evento.
 - [ ] 🤖 **API:** `GET /api/eventos/:id/summary` responde tipo, asistentes y `logistics_status`; un evento inexistente o un id incorrecto da 404 y sin sesión 401.
@@ -330,6 +330,18 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 🤖👀 **0 se rechaza:** muestra «El precio debe ser mayor que 0.» y no se guarda.
 - [ ] 🤖 **API:** `POST` y `PUT /api/catalogo` sin precio, con `0`, negativo o con texto responden 400 y no guardan.
 - [ ] 👀 Los productos activos que quedaron sin precio (la consulta de arriba; en QA, «QA-Producto sin precio») reciben su precio o se desactivan. Desactivar y activar no pide precio.
+- [ ] 👀 Probado primero en QA y después en producción.
+
+### HU-38 y HU-39 · Servicios opcionales (RF-06, RF-47, RF-48)
+
+> **Sin SQL.** Cambia el balance de la HU-31: los servicios dejan de aparecer en él.
+
+- [ ] 🤖👀 **Registrar y consultar (HU-38):** agregar DJ, música en vivo y entretenimiento a un evento; se ven en la pestaña **Servicios** de su detalle, y al editar se pueden agregar más.
+- [ ] 🤖👀 **Suman al costo (HU-48):** su valor aparece en el desglose y en el costo total estimado.
+- [ ] 🤖 **Solo servicios (HU-39):** un evento que solo tiene un DJ no genera en el balance alimentos, bebidas, mobiliario ni recursos de servicio; el personal sale únicamente de los asistentes.
+- [ ] 🤖👀 **Balance intacto (HU-39):** a un evento con comida y mobiliario se le agrega «Música en vivo»: el balance (recursos, cantidades, estados y porcentaje) queda exactamente igual.
+- [ ] 🤖👀 **Sin categoría «Servicios»:** la ventana del balance ya no tiene esa categoría ni muestra los servicios.
+- [ ] 👀 Los servicios ya no se pueden marcar como «Listo» ni tener fecha límite en el balance (lo que se hubiera puesto antes se borra al abrirlo). Avisar a Jhon (HU-31).
 - [ ] 👀 Probado primero en QA y después en producción.
 
 ### DEF-03 · Conservar lo escrito en el formulario de servicios (HU-05, RF-06)

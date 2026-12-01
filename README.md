@@ -37,6 +37,7 @@ SIGEV ayuda a una empresa de eventos a **planificar cada evento con precisión**
 | HU-04 | Agregar el mobiliario del evento, elegido del inventario (o «Otro» si no está), con su cantidad. | Nuevo evento · paso 2 |
 | HU-05 | Agregar servicios adicionales (DJ, música, sonido, entretenimiento...). Lo escrito en cualquier apartado sin pulsar «Agregar» se conserva al cambiar de apartado o de paso (DEF-03), y no se guarda con el evento. | Nuevo evento · paso 2 |
 | HU-48 | **Sumar el costo de los servicios al evento:** cada servicio adicional lleva un valor obligatorio mayor que 0, cobrado **por hora** o **por servicio**. Costo = valor × horas (por hora) o valor × cantidad (por servicio), y se suma al costo total estimado del evento, que se muestra desglosado. Ejemplo: DJ a $100.000 la hora por 5 horas → $500.000. | Nuevo evento · paso 2 y 3, detalle del evento |
+| HU-38 / HU-39 | **Servicios opcionales:** el DJ, la música, el entretenimiento y demás servicios se registran y se consultan dentro del evento y suman a su costo estimado, pero no generan cálculos de personal, alimentos, bebidas ni mobiliario y no entran al balance logístico. | Nuevo evento, detalle del evento, balance logístico |
 | HU-06 | Consultar los eventos con búsqueda, filtro por estado y el detalle de sus requerimientos y costos. | `/eventos` |
 | HU-08 | Registrar elementos del inventario propio, actualizar su cantidad y consultarlos. | `/inventario` |
 | HU-11 | Registrar adquisiciones que suman al inventario, con historial de todos los movimientos. | `/inventario` |

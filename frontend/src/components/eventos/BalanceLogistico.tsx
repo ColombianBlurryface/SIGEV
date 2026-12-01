@@ -2,8 +2,9 @@
  * Componente de Balance Logístico (HU-31 a HU-35 · RF-39 a RF-44).
  *
  * Muestra el balance consolidado de recursos necesarios para el evento integrando:
- * personal, alimentos, bebidas, mobiliario y servicios, indicando la cantidad requerida,
+ * personal, alimentos, bebidas y mobiliario, indicando la cantidad requerida,
  * el estado de disponibilidad, fecha límite y la vista filtrada de faltantes anticipados (HU-35).
+ * Los servicios adicionales no hacen parte del balance (HU-38 y HU-39 · RF-48).
  */
 import {
   AlertCircle,
@@ -12,7 +13,6 @@ import {
   ChevronDown,
   Layers,
   RefreshCw,
-  Sparkles,
   Users,
   Utensils,
   Wine,
@@ -68,7 +68,6 @@ const CONFIG_CATEGORIAS: Record<
   alimento: { etiqueta: 'Alimentos', icono: Utensils, clases: 'bg-alimentos-soft text-alimentos' },
   bebida: { etiqueta: 'Bebidas', icono: Wine, clases: 'bg-bebidas-soft text-bebidas' },
   mobiliario: { etiqueta: 'Mobiliario', icono: Armchair, clases: 'bg-mobiliario-soft text-mobiliario' },
-  servicio: { etiqueta: 'Servicios', icono: Sparkles, clases: 'bg-servicios-soft text-servicios' },
 }
 
 const CONFIG_ESTADOS: Record<
@@ -432,7 +431,7 @@ export function BalanceLogistico({
             >
               Todas ({soloFaltantes ? totalFaltantes : resumen.total_recursos})
             </button>
-            {(['personal', 'alimento', 'bebida', 'mobiliario', 'servicio'] as CategoriaBalance[]).map(
+            {(['personal', 'alimento', 'bebida', 'mobiliario'] as CategoriaBalance[]).map(
               (cat) => {
                 const conf = CONFIG_CATEGORIAS[cat]
                 const totalCat = balance.recursos_por_categoria[cat]?.length || 0
@@ -532,7 +531,7 @@ export function BalanceLogistico({
                     <span className="text-[13px] font-extrabold text-foreground">
                       {formatearNumero(rec.cantidad_requerida)} {rec.unidad_medida}
                     </span>
-                    {rec.categoria !== 'servicio' && rec.categoria !== 'alimento' && (
+                    {rec.categoria !== 'alimento' && (
                       <span className="text-[11px] text-muted-foreground">
                         Disp: {formatearNumero(rec.cantidad_disponible)} {rec.unidad_medida}
                       </span>

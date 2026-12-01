@@ -2,8 +2,10 @@
  * Controlador de Balance Logístico (Épica 6 · HU-31 a HU-35, RF-39 a RF-44).
  *
  * HU-31 (RF-39, RF-40): Genera automáticamente el balance de recursos necesarios
- * para un evento integrando personal, alimentos, bebidas, mobiliario y servicios,
- * indicando la cantidad requerida para cada elemento.
+ * para un evento integrando personal, alimentos, bebidas y mobiliario, indicando la cantidad requerida para cada elemento.
+ *
+ * HU-38 y HU-39 (RF-47, RF-48, P-04): los servicios adicionales u opcionales (DJ, música, entretenimiento...) son acuerdos
+ * con el cliente: no generan recursos ni hacen parte del balance. Se consultan en el evento y su valor suma al costo (HU-48).
  *
  * HU-33 (RF-42): Permite fijar una fecha límite para conseguir cada recurso pendiente del balance. La fecha se guarda en la
  * columna `fecha_limite` de `evento_balance_recursos` (cada recurso tiene un `id` estable) y la sincronización del balance
@@ -37,7 +39,6 @@ const calcularRecursosEvento = async (cliente, eventoId) => {
   if (resEvento.rows.length === 0) return null;
   const evento = resEvento.rows[0];
   const asistentes = Number(evento.asistentes);
-  const duracionHoras = Number(evento.duracion_horas);
 
   const recursos = [];
 
@@ -255,7 +256,7 @@ const calcularRecursosEvento = async (cliente, eventoId) => {
   }
 
   // ===========================================================================
-  // 4. MOBILIARIO Y 5. SERVICIOS ADICIONALES (HU-12, HU-48)
+  // 4. MOBILIARIO (HU-12). Los servicios adicionales se guardan en la misma tabla, pero no entran al balance (RF-48)
   // ===========================================================================
   const resRequerimientos = await cliente.query(
     `SELECT r.id, r.tipo, r.descripcion, r.cantidad, r.horas, r.tipo_cobro, r.notas,
@@ -280,48 +281,33 @@ const calcularRecursosEvento = async (cliente, eventoId) => {
   );
 
   for (const req of resRequerimientos.rows) {
-    if (req.tipo === 'mobiliario') {
-      const cantReq = Number(req.cantidad);
-      const cantDisp = Number(req.unidades_propias || 0);
-      const alquilar = Number(req.unidades_alquilar || 0);
+    // El tipo distingue lo que se calcula (mobiliario) de los servicios opcionales, que se saltan por completo (HU-39)
+    if (req.tipo !== 'mobiliario') continue;
 
-      // HU-32 · Escenario 3: Si hay déficit y 0 unidades disponibles/gestionadas, el estado por defecto es pendiente.
-      // Si hay existencias parciales o gestión en curso, es por conseguir (TO_PROCURE).
-      let estadoMob = 'disponible';
-      if (alquilar > 0) {
-        estadoMob = cantDisp > 0 ? 'por_conseguir' : 'pendiente';
-      }
+    const cantReq = Number(req.cantidad);
+    const cantDisp = Number(req.unidades_propias || 0);
+    const alquilar = Number(req.unidades_alquilar || 0);
 
-      recursos.push({
-        categoria: 'mobiliario',
-        recurso_nombre: req.descripcion,
-        origen_tipo: req.producto_id ? 'producto_catalogo' : 'servicio_adicional',
-        origen_id: req.producto_id || req.id,
-        cantidad_requerida: cantReq,
-        cantidad_disponible: cantDisp,
-        unidad_medida: 'unidades',
-        estado: estadoMob,
-        notas: alquilar > 0
-          ? `${cantDisp} unidades propias disponibles · ${alquilar} unidades por alquilar`
-          : 'Totalmente cubierto con unidades propias'
-      });
-    } else {
-      // Servicio adicional (DJ, música en vivo, animación, etc.)
-      const esPorHora = req.tipo_cobro === 'por_hora';
-      const cantReq = esPorHora ? Number(req.horas || duracionHoras) : Number(req.cantidad || 1);
-      const unidadMedida = esPorHora ? 'horas' : 'servicios';
-      recursos.push({
-        categoria: 'servicio',
-        recurso_nombre: req.descripcion || req.tipo,
-        origen_tipo: 'servicio_adicional',
-        origen_id: req.id,
-        cantidad_requerida: cantReq,
-        cantidad_disponible: 0,
-        unidad_medida: unidadMedida,
-        estado: 'pendiente',
-        notas: req.notas || (esPorHora ? `Servicio por hora (${cantReq} h)` : 'Servicio tarifa fija')
-      });
+    // HU-32 · Escenario 3: Si hay déficit y 0 unidades disponibles/gestionadas, el estado por defecto es pendiente.
+    // Si hay existencias parciales o gestión en curso, es por conseguir (TO_PROCURE).
+    let estadoMob = 'disponible';
+    if (alquilar > 0) {
+      estadoMob = cantDisp > 0 ? 'por_conseguir' : 'pendiente';
     }
+
+    recursos.push({
+      categoria: 'mobiliario',
+      recurso_nombre: req.descripcion,
+      origen_tipo: req.producto_id ? 'producto_catalogo' : 'servicio_adicional',
+      origen_id: req.producto_id || req.id,
+      cantidad_requerida: cantReq,
+      cantidad_disponible: cantDisp,
+      unidad_medida: 'unidades',
+      estado: estadoMob,
+      notas: alquilar > 0
+        ? `${cantDisp} unidades propias disponibles · ${alquilar} unidades por alquilar`
+        : 'Totalmente cubierto con unidades propias'
+    });
   }
 
   return recursos;

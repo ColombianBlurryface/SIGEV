@@ -427,6 +427,7 @@ Activa o desactiva un producto. Un producto desactivado deja de ofrecerse en los
 - `precio_unitario` es opcional: es el valor unitario (por unidad, por botella o por kg) escrito en el evento. Si no se envía, se usa el del catálogo. Debe ser un número mayor o igual a 0 (`400` si no). El costo guardado se calcula con ese valor, y el detalle del evento lo devuelve como el precio realmente usado.
 - El mobiliario se envía como servicio adicional con `tipo: "mobiliario"`. Con `producto_id` se relaciona con un elemento del inventario de categoría `Mobiliario` (HU-12); en ese caso la descripción se toma del inventario. Sin `producto_id`, el elemento no está en el inventario y todo se alquila.
 - Un mismo elemento del inventario no puede repetirse en el evento (`400`).
+- Todo servicio cuyo `tipo` no sea `mobiliario` (DJ, música en vivo, sonido, iluminación, entretenimiento, otro) es **opcional** (HU-38 y HU-39 · RF-47, RF-48): se registra, se consulta en el evento y su valor suma al costo estimado (HU-48), pero no genera personal, alimentos, bebidas ni mobiliario y **no aparece en el balance logístico**.
 - Todo se guarda en una transacción: si algo falla, no queda nada a medias.
 
 Respuesta `201`: `{ "mensaje": "...", "evento": { "id": 4, "estado": "planificacion", ... } }`

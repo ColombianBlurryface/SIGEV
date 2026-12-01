@@ -28,8 +28,10 @@ const crearBaseFalsa = ({ evento, personal = [], requerimientos = [], guardados 
     query: async (sql) => {
       consultas.push(sql);
       if (sql.includes('FROM eventos WHERE id')) return { rows: evento ? [{ ...evento }] : [] };
-      if (sql.includes('COUNT(*)::int AS total') && sql.includes('FROM evento_personal')) {
-        return { rows: [{ total: personal.reduce((s, p) => s + p.asignados, 0) }] };
+      // Cuenta del personal asignado más los servicios adicionales, para saber si el evento está sin configurar
+      if (sql.includes('FROM evento_personal ep') && sql.includes('FROM requerimientos_adicionales')) {
+        const servicios = requerimientos.filter((r) => r.tipo !== 'mobiliario').length;
+        return { rows: [{ total: personal.reduce((s, p) => s + p.asignados, 0) + servicios }] };
       }
       if (sql.includes('FROM evento_personal ep')) return { rows: personal };
       if (sql.includes('FROM requerimientos_adicionales r')) return { rows: requerimientos };
