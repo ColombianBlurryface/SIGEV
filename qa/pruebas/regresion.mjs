@@ -1002,7 +1002,7 @@ await t('El detalle del evento muestra las unidades y las horas del servicio', a
 })
 
 
-await t('COR-06 / RN-18 pantalla: las horas van de 1 h hasta la duración del evento (6 h cabe en 8 h); 4 DJs se rechazan y el tope de DJs cuenta todas las líneas', async () => {
+await t('COR-06 / RN-18 pantalla: las horas van de 1 h hasta la duración del evento (6 h cabe en 8 h); 6 DJs se rechazan y el máximo de 5 cuenta todas las líneas del mismo tipo', async () => {
   await nuevoEvento('Tope servicios' + sufijo, 100)
   await page.fill('#duracion', '8')
   await aRequerimientos()
@@ -1013,21 +1013,21 @@ await t('COR-06 / RN-18 pantalla: las horas van de 1 h hasta la duración del ev
   await page.fill('#servicio-horas', '0,5'); await page.waitForSelector('text=Las horas de un servicio deben ser de al menos 1 hora')
   await page.fill('#servicio-horas', '6')
   igual(await page.getByText(/Las horas (no pueden|de un servicio)/).count(), 0, '6 h debe ser válido en un evento de 8 h:')
-  // unidades: más de 3 DJs en una línea
-  await page.fill('#servicio-horas', '4'); await page.fill('#servicio-cantidad', '4')
-  await page.waitForSelector('text=Un evento admite máximo 3 de «DJ»')
+  // unidades (DEF-04): de 1 a 5 de cada tipo; 6 DJs en una línea no entran
+  await page.fill('#servicio-horas', '4'); await page.fill('#servicio-cantidad', '6')
+  await page.waitForSelector('text=Las unidades deben ser un número entero de 1 a 5')
   await clicAgregarServicio()
-  igual(await page.getByText('Todavía no has agregado servicios adicionales').count(), 1, 'se agregaron 4 DJs:')
-  // 2 DJs y luego 2 más: el segundo grupo ya no cabe, solo queda 1
-  await page.fill('#servicio-cantidad', '2'); await clicAgregarServicio()
+  igual(await page.getByText('Todavía no has agregado servicios adicionales').count(), 1, 'se agregaron 6 DJs:')
+  // 3 DJs y luego 3 más: el segundo grupo ya no cabe, solo quedan 2
+  await page.fill('#servicio-cantidad', '3'); await clicAgregarServicio()
   await page.waitForSelector('text=DJ largo')
-  await llenarServicio({ descripcion: 'DJ otro', unidades: 2, horas: 3 })
-  await page.waitForSelector('text=solo puedes agregar 1 más')
-  await page.fill('#servicio-cantidad', '1'); await clicAgregarServicio()
+  await llenarServicio({ descripcion: 'DJ otro', unidades: 3, horas: 3 })
+  await page.waitForSelector('text=solo puedes agregar 2 más')
+  await page.fill('#servicio-cantidad', '2'); await clicAgregarServicio()
   await page.waitForSelector('text=DJ otro')
-  // ya están los 3: un DJ más se avisa de inmediato
-  await page.selectOption('#servicio-tipo', 'dj'); await page.fill('#servicio-descripcion', 'DJ cuarto'); await page.fill('#servicio-cantidad', '1')
-  await page.waitForSelector('text=Ya agregaste el máximo de «DJ» para un evento (3)')
+  // ya están los 5: un DJ más se avisa de inmediato
+  await page.selectOption('#servicio-tipo', 'dj'); await page.fill('#servicio-descripcion', 'DJ sexto'); await page.fill('#servicio-cantidad', '1')
+  await page.waitForSelector('text=Ya agregaste el máximo de «DJ» para un evento (5)')
 })
 await t('Servicios: el campo de horas (solo con «Por hora») NO se rellena solo con la duración del evento; hay que escribirlas, y no deja pasar de la duración', async () => {
   // el evento dura 8 horas: ni la duración ni otro valor se proponen por su cuenta

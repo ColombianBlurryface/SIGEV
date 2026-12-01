@@ -16,18 +16,11 @@ const ETIQUETA_SERVICIO = {
 };
 const TIPOS_SERVICIO = Object.keys(ETIQUETA_SERVICIO);
 
-// RN-18 (RF-06): cada servicio admite de 1 a 5 unidades y sus horas no pueden superar la
-// duración del evento (de 3 a 8 horas). Las horas van de media en media hora.
+// RN-18 (RF-06): cada servicio admite de 1 a 5 unidades (LIMITES) y sus horas no pueden superar la duración del evento
+// (de 3 a 8 horas). Las horas van de media en media hora. Las unidades se cuentan por tipo de servicio en todo el evento,
+// sumando sus líneas (COR-06, DEF-04): no caben seis líneas de un DJ.
 const HORAS_SERVICIO_MIN = 1;
 const HORAS_SERVICIO_MAX = 8;
-const MAXIMO_UNIDADES_POR_TIPO = {
-  dj: 3,
-  musica_en_vivo: 3,
-  sonido: 2,
-  iluminacion: 2,
-  entretenimiento: 3,
-  otro: 5
-};
 
 // Estados posibles de un evento (RF-58 · HU-51)
 const ESTADOS_EVENTO = ['planificacion', 'confirmado', 'realizado', 'cancelado'];
@@ -96,6 +89,6 @@ const LIMITES = {
 
 module.exports = {
   TIPOS_EVENTO, TIPOS_SERVICIO, ETIQUETA_SERVICIO, LIMITES,
-  HORAS_SERVICIO_MIN, HORAS_SERVICIO_MAX, MAXIMO_UNIDADES_POR_TIPO,
+  HORAS_SERVICIO_MIN, HORAS_SERVICIO_MAX,
   ESTADOS_EVENTO, ETIQUETAS_ESTADO, normalizarEstadoEvento, validarTransicionEstado
 };
