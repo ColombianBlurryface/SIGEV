@@ -26,16 +26,25 @@ export function Emergente({ ancla, etiqueta, onCerrar, children }: EmergenteProp
   const ref = useRef<HTMLDivElement>(null)
   const [posicion, setPosicion] = useState<{ top: number; left: number } | null>(null)
 
-  // Se mide la ventanita ya dibujada para que no se salga de la pantalla: debajo del ancla o, si no cabe, encima
+  // Se mide la ventanita ya dibujada para que no se salga de la pantalla: debajo del ancla o, si no cabe, encima.
+  // Se vuelve a ubicar si cambia de tamaño (por ejemplo, cuando llega el balance del evento).
   useLayoutEffect(() => {
-    const alto = ref.current?.offsetHeight ?? 0
-    const debajo = ancla.bottom + 6
-    const top =
-      debajo + alto + MARGEN <= window.innerHeight
-        ? debajo
-        : Math.max(MARGEN, Math.min(ancla.top - alto - 6, window.innerHeight - alto - MARGEN))
-    const left = Math.max(MARGEN, Math.min(ancla.left, window.innerWidth - ANCHO - MARGEN))
-    setPosicion({ top, left })
+    const ventana = ref.current
+    if (!ventana) return
+    const ubicar = () => {
+      const alto = ventana.offsetHeight
+      const debajo = ancla.bottom + 6
+      const top =
+        debajo + alto + MARGEN <= window.innerHeight
+          ? debajo
+          : Math.max(MARGEN, Math.min(ancla.top - alto - 6, window.innerHeight - alto - MARGEN))
+      const left = Math.max(MARGEN, Math.min(ancla.left, window.innerWidth - ANCHO - MARGEN))
+      setPosicion({ top, left })
+    }
+    ubicar()
+    const observador = new ResizeObserver(ubicar)
+    observador.observe(ventana)
+    return () => observador.disconnect()
   }, [ancla])
 
   // El foco entra cuando la ventanita ya es visible (antes de ubicarla no lo puede recibir)
@@ -75,7 +84,7 @@ export function Emergente({ ancla, etiqueta, onCerrar, children }: EmergenteProp
             visibility: posicion ? 'visible' : 'hidden',
           } as CSSProperties
         }
-        className="fixed inset-x-0 bottom-0 z-50 overflow-hidden rounded-t-[18px] border border-border bg-card text-foreground shadow-2xl outline-none motion-safe:animate-aparecer sm:inset-x-auto sm:bottom-auto sm:top-(--emergente-top) sm:left-(--emergente-left) sm:w-(--emergente-ancho) sm:rounded-[14px]"
+        className="fixed inset-x-0 bottom-0 z-50 max-h-[calc(100dvh-24px)] overflow-y-auto rounded-t-[18px] border border-border bg-card text-foreground shadow-2xl outline-none motion-safe:animate-aparecer sm:inset-x-auto sm:bottom-auto sm:top-(--emergente-top) sm:left-(--emergente-left) sm:w-(--emergente-ancho) sm:rounded-[14px]"
       >
         {children}
       </div>

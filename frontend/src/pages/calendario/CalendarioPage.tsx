@@ -1,10 +1,11 @@
 /**
  * Calendario de eventos (HU-36 · RF-45): los eventos según su fecha, en vistas de Mes, Semana, Día y Agenda.
- * Al tocar un evento se abre su ficha rápida (y desde ella el detalle completo); al tocar un espacio libre se ofrece crear
- * un evento en esa fecha.
+ * Al tocar un evento se abre su ficha, con tipo, asistentes y estado del balance logístico (HU-37 · RF-46), y desde ella el
+ * balance o el detalle completo; al tocar un espacio libre se ofrece crear un evento en esa fecha.
  */
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, RotateCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { BuscadorEventos } from '@/components/calendario/BuscadorEventos'
 import type { Ancla } from '@/components/calendario/Emergente'
@@ -17,6 +18,7 @@ import { VistaHoras } from '@/components/calendario/VistaHoras'
 import { VistaMes } from '@/components/calendario/VistaMes'
 import { DetalleEvento } from '@/components/eventos/DetalleEvento'
 import type { FiltroEstado } from '@/components/eventos/FiltrosEventos'
+import { ModalBalanceLogistico } from '@/components/eventos/ModalBalanceLogistico'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
@@ -49,6 +51,8 @@ export function CalendarioPage() {
   const [verCancelados, setVerCancelados] = useState(false)
   const [emergente, setEmergente] = useState<Ventanita | null>(null)
   const [idDetalle, setIdDetalle] = useState<number | null>(null)
+  const [balance, setBalance] = useState<{ id: number; soloFaltantes: boolean } | null>(null)
+  const cerrarBalance = useCallback(() => setBalance(null), [])
   const [resaltado, setResaltado] = useState<number | null>(regreso?.eventoId ?? null)
 
   // ...y se borra del historial del navegador para que el aviso no vuelva a salir al recargar la página
@@ -226,6 +230,10 @@ export function CalendarioPage() {
             setIdDetalle(eventoDeFicha.id)
             setEmergente(null)
           }}
+          onVerBalance={(soloFaltantes) => {
+            setBalance({ id: eventoDeFicha.id, soloFaltantes })
+            setEmergente(null)
+          }}
         />
       )}
       {emergente?.tipo === 'nuevo' && (
@@ -238,6 +246,12 @@ export function CalendarioPage() {
           onCerrar={cerrarEmergente}
         />
       )}
+      {/* Fuera de la página para que desplazarse sobre la ventana no mueva el calendario */}
+      {balance &&
+        createPortal(
+          <ModalBalanceLogistico abierto eventoId={balance.id} soloFaltantesInicial={balance.soloFaltantes} onCerrar={cerrarBalance} />,
+          document.body,
+        )}
       {eventoDeDetalle && (
         <DetalleEvento key={eventoDeDetalle.id} evento={eventoDeDetalle} onCerrar={() => setIdDetalle(null)} onCambio={recargar} />
       )}

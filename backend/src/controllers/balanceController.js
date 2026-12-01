@@ -327,6 +327,63 @@ const calcularRecursosEvento = async (cliente, eventoId) => {
   return recursos;
 };
 
+/** Índice de los recursos ya guardados del balance: por categoría y nombre, y por su origen si lo tienen. */
+const indexarGuardados = (filas) => {
+  const mapa = new Map();
+  for (const r of filas) {
+    mapa.set(`${r.categoria}__${r.recurso_nombre.trim().toLowerCase()}`, r);
+    if (r.origen_tipo && r.origen_id) {
+      mapa.set(`origen__${r.origen_tipo}__${r.origen_id}`, r);
+    }
+  }
+  return mapa;
+};
+
+/**
+ * Cruza un recurso recién calculado con lo guardado: devuelve su registro (si existe) y el estado que le corresponde.
+ * Si no se fuerza el recálculo y una persona fijó el estado a mano, ese estado solo se conserva mientras las cantidades
+ * requeridas y disponibles NO hayan cambiado (HU-34).
+ */
+const cruzarConGuardado = (guardados, rec, forzarRecalculo = false) => {
+  const claveNombre = `${rec.categoria}__${rec.recurso_nombre.trim().toLowerCase()}`;
+  const claveOrigen = rec.origen_tipo && rec.origen_id ? `origen__${rec.origen_tipo}__${rec.origen_id}` : null;
+  const existente = (claveOrigen && guardados.get(claveOrigen)) || guardados.get(claveNombre);
+
+  const conservaManual = Boolean(
+    existente && !forzarRecalculo && existente.estado_manual &&
+    Number(existente.cantidad_requerida) === Number(rec.cantidad_requerida) &&
+    Number(existente.cantidad_disponible) === Number(rec.cantidad_disponible)
+  );
+
+  return { existente, estado: conservaManual ? existente.estado : rec.estado, estadoManual: conservaManual };
+};
+
+/**
+ * El balance tal como quedaría al sincronizarlo, pero sin escribir nada en la base. Lo usan las consultas rápidas, como el
+ * resumen de la ficha del calendario (HU-37 · RF-46).
+ *
+ * @param {import('pg').Pool | import('pg').PoolClient} cliente
+ * @param {number} eventoId
+ * @returns {Promise<Array<object> | null>} Los recursos con la forma de la tabla, o null si el evento no existe
+ */
+const previsualizarBalance = async (cliente, eventoId) => {
+  const calculados = await calcularRecursosEvento(cliente, eventoId);
+  if (!calculados) return null;
+  const { rows } = await cliente.query('SELECT * FROM evento_balance_recursos WHERE evento_id = $1', [eventoId]);
+  const guardados = indexarGuardados(rows);
+  return calculados.map((rec) => {
+    const { existente, estado, estadoManual } = cruzarConGuardado(guardados, rec);
+    return {
+      ...existente,
+      ...rec,
+      id: existente?.id ?? null,
+      estado,
+      estado_manual: estadoManual,
+      notas: rec.notas ?? existente?.notas ?? null
+    };
+  });
+};
+
 /**
  * Sincroniza la lista de recursos calculados con la tabla `evento_balance_recursos`.
  *
@@ -345,37 +402,14 @@ const sincronizarTablaBalance = async (cliente, eventoId, recursosCalculados, fo
     'SELECT * FROM evento_balance_recursos WHERE evento_id = $1',
     [eventoId]
   );
-  const mapaExistentes = new Map();
-  for (const r of resExistentes.rows) {
-    const claveNombre = `${r.categoria}__${r.recurso_nombre.trim().toLowerCase()}`;
-    mapaExistentes.set(claveNombre, r);
-    if (r.origen_tipo && r.origen_id) {
-      mapaExistentes.set(`origen__${r.origen_tipo}__${r.origen_id}`, r);
-    }
-  }
+  const guardados = indexarGuardados(resExistentes.rows);
 
   const idsConservados = [];
 
   for (const rec of recursosCalculados) {
-    const claveNombre = `${rec.categoria}__${rec.recurso_nombre.trim().toLowerCase()}`;
-    const claveOrigen = rec.origen_tipo && rec.origen_id ? `origen__${rec.origen_tipo}__${rec.origen_id}` : null;
-    const existente = (claveOrigen && mapaExistentes.get(claveOrigen)) || mapaExistentes.get(claveNombre);
+    const { existente, estado: estadoFinal, estadoManual: estadoManualFinal } = cruzarConGuardado(guardados, rec, forzarRecalculo);
 
     if (existente) {
-      let estadoFinal = rec.estado;
-      let estadoManualFinal = false;
-
-      // Si no se fuerza la sincronización y el usuario modificó manualmente el estado,
-      // solo se conserva si las cantidades requeridas y disponibles NO han cambiado.
-      if (!forzarRecalculo && existente.estado_manual) {
-        const reqIgual = Number(existente.cantidad_requerida) === Number(rec.cantidad_requerida);
-        const dispIgual = Number(existente.cantidad_disponible) === Number(rec.cantidad_disponible);
-        if (reqIgual && dispIgual) {
-          estadoFinal = existente.estado;
-          estadoManualFinal = true;
-        }
-      }
-
       // Actualizar cantidades, estado, estado_manual y notas
       await cliente.query(
         `UPDATE evento_balance_recursos
@@ -993,6 +1027,7 @@ module.exports = {
   parseOnlyMissing,
   calcularRecursosEvento,
   sincronizarTablaBalance,
+  previsualizarBalance,
   estructurarRespuestaBalance,
   obtenerBalanceEvento,
   sincronizarBalanceEvento,
