@@ -20,7 +20,6 @@ import {
   esUnidadesServicioValida,
   HORAS_SERVICIO_MIN,
   leerHoras,
-  MAXIMO_UNIDADES_POR_TIPO,
   maximoHoras,
   unidadesDisponibles,
   MENSAJE_UNIDADES_SERVICIO,
@@ -52,7 +51,6 @@ export function PestanaServicios({ servicios, duracionHoras, onAgregar, onQuitar
     unidades.trim() !== '' && !esUnidadesServicioValida(unidades)
       ? MENSAJE_UNIDADES_SERVICIO
       : errorUnidadesPorTipo(tipo, unidades, servicios, etiquetaServicio(tipo))
-  const topeTipo = tipo ? MAXIMO_UNIDADES_POR_TIPO[tipo] : undefined
   const errorDeHoras = tipoCobro === 'por_hora' && horas.trim() !== '' ? errorHoras(horas, duracionHoras, tipoCobro) : undefined
 
   // Cálculo de subtotal dinámico para vista previa en el formulario
@@ -183,9 +181,9 @@ export function PestanaServicios({ servicios, duracionHoras, onAgregar, onQuitar
               id="servicio-cantidad"
               label="Unidades"
               hint={
-                topeTipo === undefined
-                  ? `De ${UNIDADES_SERVICIO_MIN} a ${UNIDADES_SERVICIO_MAX}`
-                  : `Máximo ${topeTipo} por evento · quedan ${unidadesDisponibles(tipo, servicios)}`
+                tipo
+                  ? `De ${UNIDADES_SERVICIO_MIN} a ${UNIDADES_SERVICIO_MAX} por tipo en el evento · quedan ${unidadesDisponibles(tipo, servicios)}`
+                  : `De ${UNIDADES_SERVICIO_MIN} a ${UNIDADES_SERVICIO_MAX}`
               }
               error={errorUnidades}
             >

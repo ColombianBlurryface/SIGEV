@@ -6,7 +6,7 @@
  * Las horas van en horas completas o medias horas.
  *
  * RN-18: cada servicio admite de 1 a 5 unidades y sus horas van desde 1 hora hasta la duración completa del evento (máximo 8 h).
- * Además, cada tipo de servicio tiene un tope de unidades por evento, sumando todas sus líneas: 3 DJs, no seis líneas de DJ.
+ * Las unidades se cuentan por tipo en todo el evento, sumando todas sus líneas (COR-06, DEF-04): 5 DJs, no seis líneas de DJ.
  */
 import { formatearNumero } from './formato'
 
@@ -16,25 +16,14 @@ export const UNIDADES_SERVICIO_MAX = 5
 export const HORAS_SERVICIO_MIN = 1
 export const HORAS_SERVICIO_MAX = 8
 
-// Tope de unidades de cada tipo en todo el evento (debe coincidir con backend/src/config/reglasEvento.js)
-export const MAXIMO_UNIDADES_POR_TIPO: Record<string, number> = {
-  dj: 3,
-  musica_en_vivo: 3,
-  sonido: 2,
-  iluminacion: 2,
-  entretenimiento: 3,
-  otro: 5,
-}
-
 /** Horas máximas de un servicio: la duración del evento (de 1 a 8 h). */
 export const maximoHoras = (duracionHoras: number) =>
   Number.isFinite(duracionHoras) ? duracionHoras : HORAS_SERVICIO_MAX
 
 /** Unidades que todavía se pueden agregar de un tipo (según lo ya agregado al evento). */
 export function unidadesDisponibles(tipo: string, servicios: { tipo: string; cantidad: number }[]): number {
-  const maximo = MAXIMO_UNIDADES_POR_TIPO[tipo] ?? UNIDADES_SERVICIO_MAX
   const usadas = servicios.filter((s) => s.tipo === tipo).reduce((suma, s) => suma + s.cantidad, 0)
-  return Math.max(0, maximo - usadas)
+  return Math.max(0, UNIDADES_SERVICIO_MAX - usadas)
 }
 
 /** Error de las unidades escritas frente al tope del tipo en el evento; undefined si caben. */
@@ -45,12 +34,11 @@ export function errorUnidadesPorTipo(
   etiqueta: string,
 ): string | undefined {
   if (!tipo || !esUnidadesServicioValida(texto)) return undefined
-  const maximo = MAXIMO_UNIDADES_POR_TIPO[tipo] ?? UNIDADES_SERVICIO_MAX
   const disponibles = unidadesDisponibles(tipo, servicios)
   if (Number(texto.trim()) <= disponibles) return undefined
   return disponibles === 0
-    ? `Ya agregaste el máximo de «${etiqueta}» para un evento (${maximo}).`
-    : `Un evento admite máximo ${maximo} de «${etiqueta}»: solo puedes agregar ${disponibles} más.`
+    ? `Ya agregaste el máximo de «${etiqueta}» para un evento (${UNIDADES_SERVICIO_MAX}).`
+    : `Un evento admite máximo ${UNIDADES_SERVICIO_MAX} de «${etiqueta}»: solo puedes agregar ${disponibles} más.`
 }
 
 export const MENSAJE_UNIDADES_SERVICIO = `Las unidades deben ser un número entero de ${UNIDADES_SERVICIO_MIN} a ${UNIDADES_SERVICIO_MAX}.`

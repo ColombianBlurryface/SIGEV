@@ -9,7 +9,7 @@
 const { MAXIMO_POR_CATEGORIA, formatearCantidad } = require('../config/limitesInventario');
 const {
   TIPOS_EVENTO, TIPOS_SERVICIO, ETIQUETA_SERVICIO, LIMITES,
-  HORAS_SERVICIO_MIN, HORAS_SERVICIO_MAX, MAXIMO_UNIDADES_POR_TIPO
+  HORAS_SERVICIO_MIN, HORAS_SERVICIO_MAX
 } = require('../config/reglasEvento');
 
 const rechazar = (res, detalle, error = 'Datos inválidos') => res.status(400).json({ error, detalle });
@@ -180,14 +180,14 @@ const validarCreacionEvento = (req, res, next) => {
         unidadesPorTipo[s.tipo] = (unidadesPorTipo[s.tipo] || 0) + cantidad;
       }
     }
-    // COR-06: tope de unidades por tipo de servicio en todo el evento (sumando sus líneas)
+    // RN-18 (COR-06): las unidades de un mismo tipo, sumando sus líneas, tampoco pasan del máximo
+    const maximo = LIMITES.unidadesServicioMax;
     for (const [tipo, total] of Object.entries(unidadesPorTipo)) {
-      const maximo = MAXIMO_UNIDADES_POR_TIPO[tipo];
       if (total > maximo) {
         return rechazar(
           res,
-          `Un evento admite máximo ${maximo} ${maximo === 1 ? 'unidad' : 'unidades'} del servicio «${ETIQUETA_SERVICIO[tipo]}» en total; se pidieron ${total}.`,
-          'Regla de negocio no cumplida (COR-06)'
+          `Un evento admite máximo ${maximo} unidades del servicio «${ETIQUETA_SERVICIO[tipo]}» en total; se pidieron ${total}.`,
+          'Regla de negocio no cumplida (RN-18)'
         );
       }
     }
