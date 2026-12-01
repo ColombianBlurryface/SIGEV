@@ -2,7 +2,7 @@
  * Menú lateral: logo, navegación entre módulos, interruptor de modo oscuro,
  * datos del usuario y botón para cerrar sesión.
  */
-import { Boxes, CalendarDays, CirclePlus, LogOut, Package, Users, X, type LucideIcon } from 'lucide-react'
+import { Boxes, CalendarDays, CalendarRange, CirclePlus, LogOut, Package, Users, X, type LucideIcon } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { Logo } from '@/components/brand/Logo'
 import { ThemeToggle } from '@/components/ThemeToggle'
@@ -18,6 +18,7 @@ interface ItemNavegacion {
 // Opciones del menú. Las que no tienen ruta todavía se muestran deshabilitadas con la etiqueta "Pronto".
 const navegacion: ItemNavegacion[] = [
   { etiqueta: 'Eventos', icono: CalendarDays, ruta: '/eventos' },
+  { etiqueta: 'Calendario', icono: CalendarRange, ruta: '/calendario' },
   { etiqueta: 'Nuevo evento', icono: CirclePlus, ruta: '/eventos/nuevo' },
   { etiqueta: 'Inventario', icono: Boxes, ruta: '/inventario' },
   { etiqueta: 'Catálogo', icono: Package, ruta: '/catalogo' },

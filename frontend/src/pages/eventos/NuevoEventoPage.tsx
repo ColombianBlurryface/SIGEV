@@ -4,7 +4,7 @@
  */
 import { AlertTriangle, ArrowLeft, Check, ChevronRight, LoaderCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useBlocker } from 'react-router-dom'
+import { Link, useNavigate, useBlocker, useSearchParams } from 'react-router-dom'
 import { PasoDatos } from '@/components/eventos/registro/PasoDatos'
 import { PasoRequerimientos } from '@/components/eventos/registro/PasoRequerimientos'
 import { PasoResumen } from '@/components/eventos/registro/PasoResumen'
@@ -13,9 +13,11 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Modal } from '@/components/ui/modal'
+import { VISTAS, type RegresoAlCalendario } from '@/lib/calendario'
 import { etiquetaServicio, TIPO_MOBILIARIO } from '@/lib/categorias'
-import { formatearFecha, formatearNumero } from '@/lib/formato'
-import { MAX_EVENTOS_POR_FECHA, horaInicio24, validarAsistentes, validarEvento, type ErroresEvento, type ValoresEvento } from '@/lib/reglasEvento'
+import { formatearFecha, formatearNumero, hoyIso } from '@/lib/formato'
+import { de24Horas } from '@/lib/horario'
+import { MAX_EVENTOS_POR_FECHA, fechaMaxima, horaInicio24, validarAsistentes, validarEvento, type ErroresEvento, type ValoresEvento } from '@/lib/reglasEvento'
 import { describirHoras, serviciosFueraDeDuracion } from '@/lib/reglasServicios'
 import { ApiError } from '@/services/api'
 import { eventosService } from '@/services/eventosService'
@@ -31,6 +33,14 @@ const VALORES_INICIALES: ValoresEvento = {
   duracion: '',
   asistentes: '',
   observaciones: '',
+}
+
+/** Desde el calendario (HU-36) se llega con la fecha y a veces la hora en el enlace: quedan puestas en el paso 1. */
+function valoresIniciales(parametros: URLSearchParams): ValoresEvento {
+  const fecha = parametros.get('fecha') ?? ''
+  const fechaValida = /^\d{4}-\d{2}-\d{2}$/.test(fecha) && fecha >= hoyIso() && fecha <= fechaMaxima()
+  const { texto, periodo } = de24Horas(parametros.get('hora'))
+  return { ...VALORES_INICIALES, fecha: fechaValida ? fecha : '', horaTexto: texto, horaPeriodo: periodo }
 }
 
 const TITULOS: Record<Paso, { titulo: string; descripcion: string }> = {
@@ -49,7 +59,11 @@ export function NuevoEventoPage() {
   const navigate = useNavigate()
   const { eventos } = useEventos()
   const [paso, setPaso] = useState<Paso>(1)
-  const [valores, setValores] = useState<ValoresEvento>(VALORES_INICIALES)
+  const [parametros] = useSearchParams()
+  const [valores, setValores] = useState<ValoresEvento>(() => valoresIniciales(parametros))
+  // Si el registro empezó en el calendario (HU-36), al guardar o cancelar se vuelve allí, a la misma vista
+  const desdeCalendario = parametros.get('origen') === 'calendario'
+  const vistaDeOrigen = VISTAS.find((v) => v.valor === parametros.get('vista'))?.valor ?? 'mes'
   const [requerimientos, setRequerimientos] = useState<RequerimientosEvento>(REQUERIMIENTOS_VACIOS)
   const [intentoAvanzar, setIntentoAvanzar] = useState(false)
   const [enviando, setEnviando] = useState(false)
@@ -174,9 +188,13 @@ export function NuevoEventoPage() {
         ],
       })
       permitirNavegacionRef.current = true
-      navigate(`/eventos?evento=${evento.id}`, {
-        state: { aviso: `Evento «${evento.nombre_evento}» registrado en planificación.` },
-      })
+      const aviso = `Evento «${evento.nombre_evento}» registrado en planificación.`
+      if (desdeCalendario) {
+        const regreso: RegresoAlCalendario = { vista: vistaDeOrigen, fecha: valores.fecha, eventoId: evento.id, aviso }
+        navigate('/calendario', { state: regreso })
+      } else {
+        navigate(`/eventos?evento=${evento.id}`, { state: { aviso } })
+      }
     } catch (err) {
       setErrorServidor(err instanceof ApiError ? err.message : 'No fue posible registrar el evento. Intenta de nuevo.')
       setEnviando(false)
@@ -184,12 +202,19 @@ export function NuevoEventoPage() {
   }
 
   const { titulo, descripcion } = TITULOS[paso]
+  const origen = desdeCalendario
+    ? {
+        nombre: 'Calendario',
+        ruta: '/calendario',
+        estado: { vista: vistaDeOrigen, fecha: parametros.get('fecha') ?? undefined } satisfies RegresoAlCalendario,
+      }
+    : { nombre: 'Eventos', ruta: '/eventos', estado: undefined }
 
   return (
     <div className="flex flex-col gap-6">
       <nav aria-label="Ruta" className="flex gap-2 text-[13.5px] text-muted-foreground">
-        <Link to="/eventos" className="font-semibold text-primary hover:underline">
-          Eventos
+        <Link to={origen.ruta} state={origen.estado} className="font-semibold text-primary hover:underline">
+          {origen.nombre}
         </Link>
         <span aria-hidden="true">/</span>
         <span>Nuevo evento</span>
@@ -231,7 +256,7 @@ export function NuevoEventoPage() {
 
       <div className="flex items-center justify-between gap-4 border-t border-border pt-5">
         {paso === 1 ? (
-          <Link to="/eventos" className={buttonVariants({ variant: 'ghost' })}>
+          <Link to={origen.ruta} state={origen.estado} className={buttonVariants({ variant: 'ghost' })}>
             Cancelar
           </Link>
         ) : (
