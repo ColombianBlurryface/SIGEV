@@ -294,3 +294,18 @@ export interface EventoDetalle extends EventoListado {
 
 // Re-exportar tipos del Balance Logístico (Épica 6 · HU-31 a HU-35)
 export type * from './balance'
+
+/** Estado del balance logístico en el resumen de un evento (HU-37 · RF-46). */
+export type EstadoLogistico = 'COMPLETED' | 'PENDING_RESOURCES' | 'NOT_STARTED' | 'NOT_APPLICABLE'
+
+export interface ResumenCalendarioEvento {
+  event_id: string
+  title: string
+  event_type: string
+  guest_count: number
+  logistics_status: EstadoLogistico
+  // Sin valor cuando el balance no aplica (evento cancelado)
+  total_resources: number | null
+  missing_resources: number | null
+  completion_percentage: number | null
+}

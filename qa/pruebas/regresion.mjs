@@ -3341,6 +3341,70 @@ await t('DEF-03: al editar un evento (HU-50) lo escrito también se conserva y n
   cierto(!/sin agregar/.test(JSON.stringify((await api(`/eventos/${id}`)).cuerpo)), 'se guardó algo que no se agregó')
 })
 
+// ============ HU-37: información del evento desde el calendario ============
+grupo = 'HU-37 Ficha del evento en el calendario (RF-46)'
+const resumenDe = (id) => api(`/eventos/${id}/summary`)
+const UN_SERVICIO = [{ tipo: 'dj', descripcion: 'DJ de la ficha', tipo_cobro: 'por_servicio', valor_unitario: 100000, cantidad: 1 }]
+const eventoFicha = async (nombre, extra = {}) => {
+  const r = await eventoMeseros(100, { nombre_evento: nombre + sufijo, tipo_evento: 'Corporativo', hora_inicio: '10:00', ...extra })
+  igual(r.estado, 201, 'crear el evento:')
+  return r.cuerpo.evento
+}
+const cubrirTodo = async (id) => {
+  for (const r of (await api(`/eventos/${id}/balance`)).cuerpo.recursos) {
+    igual((await api(`/eventos/${id}/balance/recursos/${r.id}`, { method: 'PATCH', body: { estado: 'disponible' } })).estado, 200, `marcar ${r.recurso_nombre}:`)
+  }
+}
+const cancelarEvento = (id, estado = 'cancelado') => api(`/eventos/${id}/estado`, { method: 'PATCH', body: { estado } })
+// En el calendario se llega al evento con el buscador (salta a su fecha) y se toca; sirve en computador, tableta y celular
+const abrirFicha = async (ev) => {
+  await page.goto(`${URL}/calendario`)
+  await page.getByRole('combobox', { name: 'Buscar evento en el calendario' }).fill(ev.nombre_evento)
+  await page.getByRole('option').filter({ hasText: ev.nombre_evento }).first().click()
+  await page.locator(`[data-evento="${ev.id}"]:visible`).first().click()
+  const ficha = page.getByRole('dialog', { name: `Ficha de ${ev.nombre_evento}` })
+  await ficha.waitFor()
+  return ficha
+}
+
+await t('API: devuelve tipo, asistentes y estado; sin nada cargado «sin configurar» y con un servicio pendiente «faltan recursos», igual que el balance', async () => {
+  const vacio = await eventoFicha('Ficha vacía'); const r = await resumenDe(vacio.id); igual(r.estado, 200, 'estado:')
+  igual(r.cuerpo.event_type, 'Corporativo'); igual(r.cuerpo.guest_count, 100); igual(r.cuerpo.title, vacio.nombre_evento); igual(r.cuerpo.logistics_status, 'NOT_STARTED')
+  const ev = await eventoFicha('Ficha pendiente', { servicios_adicionales: UN_SERVICIO }); const p = (await resumenDe(ev.id)).cuerpo; igual(p.logistics_status, 'PENDING_RESOURCES')
+  const balance = (await api(`/eventos/${ev.id}/balance?only_missing=true`)).cuerpo
+  igual(p.missing_resources, balance.faltantes_anticipados.length, 'faltantes:'); igual(p.total_resources, balance.resumen.total_recursos, 'total:'); igual(p.completion_percentage, balance.resumen.porcentaje_completitud, 'avance:')
+})
+await t('API: con todo disponible «cubierto», y al cancelar el evento «no aplica»', async () => {
+  const ev = await eventoFicha('Ficha cubierta API', { servicios_adicionales: UN_SERVICIO }); await cubrirTodo(ev.id)
+  let r = (await resumenDe(ev.id)).cuerpo; igual(r.logistics_status, 'COMPLETED'); igual(r.missing_resources, 0); igual(r.completion_percentage, 100)
+  igual((await cancelarEvento(ev.id)).estado, 200, 'cancelar:')
+  try { r = (await resumenDe(ev.id)).cuerpo; igual(r.logistics_status, 'NOT_APPLICABLE'); igual(r.total_resources, null) } finally { await cancelarEvento(ev.id, 'planificacion') }
+})
+await t('API: evento inexistente o identificador incorrecto responde 404; sin sesión 401', async () => {
+  for (const id of ['999999999', 'abc', '0', '99999999999']) igual((await resumenDe(id)).estado, 404, `id ${id}:`)
+  igual((await fetch(`${API}/eventos/1/summary`)).status, 401, 'sin sesión:')
+})
+await t('Pantalla: al elegir un evento en el calendario se ven su tipo, sus asistentes y lo que falta; «Ver balance» abre solo los faltantes', async () => {
+  const ev = await eventoFicha('Ficha en pantalla', { servicios_adicionales: UN_SERVICIO }); const ficha = await abrirFicha(ev)
+  await ficha.getByText(/Faltan 3 de 3 recursos/).waitFor()
+  const texto = await ficha.innerText(); cierto(texto.includes('Corporativo') && texto.includes('100 asistentes'), 'falta el tipo o los asistentes: ' + texto)
+  await ficha.getByRole('button', { name: 'Ver balance' }).click()
+  const balance = page.getByRole('dialog', { name: 'Balance Logístico' }); await balance.waitFor()
+  await balance.getByRole('button', { name: /Solo faltantes \(3\)/, pressed: true }).waitFor()
+  await page.keyboard.press('Escape'); await balance.waitFor({ state: 'detached' })
+})
+await t('Pantalla: la ficha dice «Todo cubierto» o «Sin configurar»; en un cancelado dice «No aplica» y no ofrece el balance', async () => {
+  const cubierto = await eventoFicha('Ficha lista', { servicios_adicionales: UN_SERVICIO }); await cubrirTodo(cubierto.id)
+  let ficha = await abrirFicha(cubierto); await ficha.getByText('Todo cubierto').waitFor()
+  const vacio = await eventoFicha('Ficha sin nada'); ficha = await abrirFicha(vacio); await ficha.getByText('Sin configurar').waitFor()
+  igual((await cancelarEvento(vacio.id)).estado, 200, 'cancelar:')
+  try {
+    ficha = await abrirFicha(vacio); await ficha.getByText('No aplica').waitFor()
+    igual(await ficha.getByRole('button', { name: 'Ver balance' }).count(), 0, 'ofrece el balance:')
+    await ficha.getByRole('button', { name: 'Ver detalle' }).click(); await ventanaDetalle().waitFor()
+  } finally { await cancelarEvento(vacio.id, 'planificacion') }
+})
+
 // ============ M. Transversales ============
 grupo = 'Transversales'
 await t('Modo oscuro se activa y se recuerda al recargar', async () => {

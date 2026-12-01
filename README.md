@@ -59,6 +59,7 @@ SIGEV ayuda a una empresa de eventos a **planificar cada evento con precisión**
 | HU-56 | **Asignar cocineros a un evento:** en la pestaña Personal del evento, meseros y cocineros se asignan en bloques separados, cada uno con su requerido (1 mesero por cada 20 asistentes; 2 cocineros por cada 25). Mismas reglas que los meseros: tope, cruces de horario, estados *por confirmar*, *confirmado* o *no puede* (que deshabilita ese día), alerta de faltantes. El balance logístico muestra los cocineros confirmados. | Eventos · detalle del evento |
 | HU-57 | **Lista de cocineros programados:** el detalle del evento muestra, en su propio bloque, cada cocinero asignado con su nombre, su contacto y su estado. Un evento sin cocineros lo dice. **No se guarda historial de asignaciones.** | Eventos · detalle del evento |
 | HU-36 | **Calendario de eventos:** la opción **Calendario** muestra los eventos según su fecha en vistas de Mes, Semana, Día y Agenda, con filtro por estado, buscador, resumen del mes y aviso de día lleno (3 eventos). Los cancelados se ven solo si se piden. Al tocar un espacio libre se ofrece registrar un evento con esa fecha, y al terminar se vuelve al calendario. |
+| HU-37 | **Información del evento desde el calendario:** al tocar un evento se ven su tipo, sus asistentes y el estado de su balance logístico (todo cubierto, cuántos recursos faltan, sin configurar o no aplica si está cancelado), con acceso al balance y al detalle. |
 
 Además, toda la aplicación tiene **modo claro y modo oscuro**, que se cambia desde el menú lateral o desde el login.
 
