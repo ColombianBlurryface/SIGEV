@@ -2347,6 +2347,18 @@ await t('HU-53: con un evento grande (muchos alimentos, bebidas y servicios) tod
   await ventanaDetalle().getByRole('button', { name: 'Cerrar el detalle del evento' }).click(); await ventanaDetalle().waitFor({ state: 'detached' })
   const libre = await page.evaluate(() => getComputedStyle(document.querySelector('main')).overflowY); cierto(libre !== 'hidden', 'la página quedó congelada al cerrar: ' + libre)
 })
+await t('HU-51: el aviso «Estado actualizado» sigue a la vista después de que la lista se vuelve a cargar, y se reemplaza en el siguiente cambio', async () => {
+  const ev = await eventoConTodo('Ventana aviso'); await page.goto(`${URL}/eventos?evento=${ev.id}`); await ventanaDetalle().waitFor()
+  const cambiarA = async (estado, etiqueta) => {
+    const lista = page.waitForResponse((r) => r.url() === `${API}/eventos` && r.request().method() === 'GET')
+    await ventanaDetalle().getByLabel('Estado del evento').selectOption(estado); await lista
+    await page.waitForTimeout(800) // tiempo para que la ventana se actualice con la lista nueva
+    cierto(await ventanaDetalle().getByText(`Estado actualizado a «${etiqueta}».`).isVisible(), `el aviso de «${etiqueta}» desapareció`)
+  }
+  await cambiarA('confirmado', 'Confirmado')
+  await cambiarA('planificacion', 'Planificación')
+  igual(await ventanaDetalle().getByText(/Estado actualizado a/).count(), 1, 'avisos a la vista:')
+})
 
 // ============ HU-33 · Fecha límite de los recursos del balance (RF-42) ============
 grupo = 'HU-33 Fecha límite de los recursos del balance (RF-42)'
@@ -3258,6 +3270,75 @@ await t('Pantalla · un producto antiguo sin precio pide escribirlo para guardar
   await errorDePrecio('Indica el precio.')
   igual(Number((await enCatalogo(antiguo.nombre)).precio_unitario), 0, 'cambió:')
   return antiguo.nombre
+})
+
+// ============ DEF-03: conservar lo escrito en el registro (HU-05, RF-06) ============
+grupo = 'DEF-03 Conservar lo escrito en el registro (HU-05)'
+const SERVICIO_SIN_AGREGAR = { 'servicio-descripcion': 'DJ escrito sin agregar', 'servicio-valor': '150000', 'servicio-cantidad': '2', 'servicio-horas': '3' }
+const escribirServicio = async (descripcion = SERVICIO_SIN_AGREGAR['servicio-descripcion']) => {
+  await pestana('Servicios')
+  await page.selectOption('#servicio-tipo', 'dj'); await page.selectOption('#servicio-modalidad', 'por_hora')
+  for (const [id, valor] of Object.entries({ ...SERVICIO_SIN_AGREGAR, 'servicio-descripcion': descripcion })) await page.fill(`#${id}`, valor)
+}
+const escribirOtrosApartados = async () => {
+  await pestana('Alimentos'); await page.locator('#alimento-producto option').nth(1).waitFor({ state: 'attached' }); await page.selectOption('#alimento-producto', { index: 1 })
+  await page.fill('#alimento-porcion', '175'); await page.fill('#alimento-componentes', 'arroz sin agregar')
+  await pestana('Bebidas'); await page.locator('#bebida-producto option').nth(1).waitFor({ state: 'attached' }); await page.selectOption('#bebida-producto', { index: 1 })
+  await page.fill('#bebida-unidades', '3'); await page.fill('#bebida-precio', '4500')
+  await pestana('Mobiliario'); await page.selectOption('#mobiliario-elemento', 'otro'); await page.fill('#mobiliario-referencia', 'carpa sin agregar'); await page.fill('#mobiliario-cantidad', '25')
+}
+// Lo que se ve en los campos de los cuatro apartados (cada uno se abre para leerlo)
+const loEscrito = async () => {
+  const valores = {}
+  for (const [apartado, ids] of Object.entries({
+    Alimentos: ['alimento-producto', 'alimento-porcion', 'alimento-componentes'], Bebidas: ['bebida-producto', 'bebida-unidades', 'bebida-precio'],
+    Mobiliario: ['mobiliario-elemento', 'mobiliario-referencia', 'mobiliario-cantidad'], Servicios: ['servicio-tipo', 'servicio-modalidad', ...Object.keys(SERVICIO_SIN_AGREGAR)],
+  })) {
+    await pestana(apartado)
+    for (const id of ids) valores[id] = await page.locator(`#${id}`).inputValue()
+  }
+  return JSON.stringify(valores)
+}
+const alPaso1YVolver = async () => {
+  await page.getByRole('button', { name: 'Atrás' }).click(); await page.getByLabel('Número de asistentes').waitFor()
+  await page.getByRole('button', { name: /^Siguiente/ }).click(); await page.getByRole('tab', { name: /Alimentos/ }).waitFor()
+}
+const alPaso3YVolver = async () => {
+  await page.getByRole('button', { name: /^Siguiente/ }).click(); await page.getByRole('button', { name: /^Guardar/ }).waitFor()
+  await page.getByRole('button', { name: 'Atrás' }).click(); await page.getByRole('tab', { name: /Alimentos/ }).waitFor()
+}
+const apartadoAbierto = async () => (await page.locator('[role=tab][aria-selected=true]').innerText()).replace(/\s+/g, ' ')
+const comprobarQueSeConserva = async () => {
+  await escribirOtrosApartados(); await escribirServicio()
+  const antes = await loEscrito()
+  igual(await loEscrito(), antes, 'al cambiar de apartado:')
+  await alPaso1YVolver(); cierto(/Servicios/.test(await apartadoAbierto()), 'al volver del paso 1 no abre el mismo apartado: ' + await apartadoAbierto())
+  igual(await loEscrito(), antes, 'al volver del paso 1:')
+  await alPaso3YVolver(); igual(await loEscrito(), antes, 'al volver del paso 3:')
+}
+
+await t('DEF-03: lo escrito en los cuatro apartados sin agregar sigue al cambiar de apartado y al ir al paso 1 o al 3 y volver', async () => {
+  await nuevoEvento('Borrador DEF03' + sufijo, 100); await aRequerimientos(); await comprobarQueSeConserva()
+})
+await t('DEF-03: «Agregar» mete el servicio a la lista y limpia el formulario; lo escrito sin agregar no se guarda con el evento', async () => {
+  await nuevoEvento('Guardado DEF03' + sufijo, 100); await aRequerimientos()
+  await escribirServicio('DJ agregado'); await page.getByRole('button', { name: 'Agregar servicio' }).click()
+  await page.getByRole('list', { name: 'Servicios agregados' }).getByText(/DJ agregado/).waitFor()
+  for (const [id, vacio] of Object.entries({ 'servicio-tipo': '', 'servicio-descripcion': '', 'servicio-valor': '', 'servicio-cantidad': '1', 'servicio-modalidad': 'por_servicio' })) {
+    igual(await page.locator(`#${id}`).inputValue(), vacio, `${id} no se limpió:`)
+  }
+  await escribirServicio(); await escribirOtrosApartados()
+  const id = await guardarEvento()
+  const d = JSON.stringify((await api(`/eventos/${id}`)).cuerpo)
+  cierto(d.includes('DJ agregado'), 'falta el servicio agregado'); cierto(!/sin agregar/.test(d), 'se guardó algo que no se agregó')
+})
+await t('DEF-03: al editar un evento (HU-50) lo escrito también se conserva y no se guarda si no se agrega', async () => {
+  await nuevoEvento('Editar DEF03' + sufijo, 100); await aRequerimientos()
+  const id = await guardarEvento()
+  await page.goto(`${URL}/eventos/${id}/editar`); await page.getByLabel('Número de asistentes').waitFor()
+  await aRequerimientos(); await comprobarQueSeConserva()
+  await page.getByRole('button', { name: /^Siguiente/ }).click(); await page.getByRole('button', { name: 'Guardar cambios' }).click(); await page.waitForURL('**/eventos?evento=*')
+  cierto(!/sin agregar/.test(JSON.stringify((await api(`/eventos/${id}`)).cuerpo)), 'se guardó algo que no se agregó')
 })
 
 // ============ M. Transversales ============

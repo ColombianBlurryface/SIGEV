@@ -306,6 +306,17 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 👀 Los productos activos que quedaron sin precio (la consulta de arriba; en QA, «QA-Producto sin precio») reciben su precio o se desactivan. Desactivar y activar no pide precio.
 - [ ] 👀 Probado primero en QA y después en producción.
 
+### DEF-03 · Conservar lo escrito en el formulario de servicios (HU-05, RF-06)
+
+> **Sin SQL.**
+
+- [ ] 🤖👀 **Otro apartado:** llenar el formulario de servicios sin agregarlo, ir a otro apartado y volver: los datos siguen. Igual en Alimentos, Bebidas y Mobiliario.
+- [ ] 🤖👀 **Otro paso:** ir al paso 1 o al paso 3 y volver: lo escrito sigue y se abre el mismo apartado.
+- [ ] 🤖👀 **Agregar:** al pulsar «Agregar», el servicio entra a la lista y el formulario se limpia.
+- [ ] 🤖 **No se guarda:** un servicio escrito pero no agregado no queda en el evento guardado.
+- [ ] 🤖👀 **Al editar (HU-50):** funciona igual.
+- [ ] 👀 Probado primero en QA y después en producción.
+
 ### HU-28 · Asignar meseros a un evento (RF-35)
 
 > Requiere la tabla `evento_personal` (SQL en `docs/sql-hu-28-asignacion-meseros.sql` para QA y producción).
@@ -357,6 +368,7 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 🤖👀 **Encabezado y pestañas:** arriba están el nombre, la fecha, el estado (y «Buffet» si aplica), «Editar evento» y la **X**. Las pestañas son **Datos · Alimentos y bebidas · Mobiliario · Servicios · Personal · Costo**; las tres de requerimientos muestran cuántos ítems tienen. Se mueven con el ratón y con el teclado (flechas, Inicio y Fin).
 - [ ] 🤖👀 **Se ve todo lo de antes:** Datos (fecha, duración, horario, asistentes, modalidad, estado, observaciones); Alimentos y bebidas (alimentos, bebidas generales, bar de coctelería, ingredientes y botellas a comprar); Mobiliario (aviso de alquiler y lo propio/a alquilar); Servicios; Personal (meseros y cocineros requeridos y la asignación de meseros con sus estados); Costo (desglose y «Costo total estimado»).
 - [ ] 🤖👀 **Se conservan las acciones:** «Editar evento» lleva a la edición del evento; el estado se cambia en la pestaña Datos (y el encabezado lo refleja); «Asignar meseros» y el cambio de estado de cada mesero funcionan desde la pestaña Personal.
+- [ ] 🤖👀 **El aviso del cambio de estado se queda:** tras cambiar el estado, «Estado actualizado a «…».» sigue a la vista (no desaparece cuando la lista se refresca) y lo reemplaza el siguiente cambio (HU-51).
 - [ ] 🤖👀 **Se cierra:** con la **X**, con la tecla **Esc** y con un clic en el fondo oscuro; se vuelve a la lista y la URL pierde `?evento`. Con la ventana abierta, la página de atrás no se desplaza.
 - [ ] 🤖 **Enlace directo:** `/eventos?evento=ID` abre la ventana de ese evento; un id que no existe no abre nada y se ve la lista.
 - [ ] 🤖👀 **Evento grande:** con un evento de muchos alimentos, bebidas y servicios, todo se recorre con el scroll **dentro** de la ventana (no hay que bajar por la página). Revisar también en un celular (390 px) y una tableta (768 px): la ventana ocupa casi toda la pantalla y las pestañas se pueden desplazar a los lados.

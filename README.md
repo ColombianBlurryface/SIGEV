@@ -35,7 +35,7 @@ SIGEV ayuda a una empresa de eventos a **planificar cada evento con precisión**
 | Catálogo | Crear, editar y activar o desactivar los alimentos y bebidas con los que se calculan los eventos, con sus datos de cálculo y su precio. Los productos nuevos aparecen enseguida al registrar un evento. | `/catalogo` |
 | HU-13 | Registrar por separado las bebidas generales y las del bar de coctelería: cada grupo tiene sus productos, su tabla y su subtotal, también en el resumen y el detalle del evento. En el inventario, las dos categorías se registran y consultan sin mezclarse. | Nuevo evento · paso 2 y 3, detalle del evento, `/inventario` |
 | HU-04 | Agregar el mobiliario del evento, elegido del inventario (o «Otro» si no está), con su cantidad. | Nuevo evento · paso 2 |
-| HU-05 | Agregar servicios adicionales (DJ, música, sonido, entretenimiento...). | Nuevo evento · paso 2 |
+| HU-05 | Agregar servicios adicionales (DJ, música, sonido, entretenimiento...). Lo escrito en cualquier apartado sin pulsar «Agregar» se conserva al cambiar de apartado o de paso (DEF-03), y no se guarda con el evento. | Nuevo evento · paso 2 |
 | HU-48 | **Sumar el costo de los servicios al evento:** cada servicio adicional lleva un valor obligatorio mayor que 0, cobrado **por hora** o **por servicio**. Costo = valor × horas (por hora) o valor × cantidad (por servicio), y se suma al costo total estimado del evento, que se muestra desglosado. Ejemplo: DJ a $100.000 la hora por 5 horas → $500.000. | Nuevo evento · paso 2 y 3, detalle del evento |
 | HU-06 | Consultar los eventos con búsqueda, filtro por estado y el detalle de sus requerimientos y costos. | `/eventos` |
 | HU-08 | Registrar elementos del inventario propio, actualizar su cantidad y consultarlos. | `/inventario` |

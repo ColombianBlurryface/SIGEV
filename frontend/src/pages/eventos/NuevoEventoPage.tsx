@@ -68,6 +68,9 @@ export function NuevoEventoPage() {
   const [intentoAvanzar, setIntentoAvanzar] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [errorServidor, setErrorServidor] = useState<string | null>(null)
+  // DEF-03 (HU-05, RF-06): el paso 2 se monta la primera vez que se visita y después solo se oculta, así lo escrito sin
+  // agregar en cualquier apartado (y el apartado abierto) siguen ahí al volver de otro paso
+  const [requerimientosVisitados, setRequerimientosVisitados] = useState(false)
   const permitirNavegacionRef = useRef(false)
 
   // Bloquea cualquier navegación hacia otra ruta mientras se crea el evento
@@ -123,6 +126,7 @@ export function NuevoEventoPage() {
   function irAPaso(destino: Paso) {
     setErrorServidor(null)
     setPaso(destino)
+    if (destino === 2) setRequerimientosVisitados(true)
     document.querySelector('main')?.scrollTo({ top: 0 })
   }
 
@@ -244,13 +248,15 @@ export function NuevoEventoPage() {
           onCambio={cambiarValor}
         />
       )}
-      {paso === 2 && (
-        <PasoRequerimientos
-          asistentes={asistentes.cantidad ?? 0}
-          duracionHoras={duracionNumero}
-          requerimientos={requerimientos}
-          onCambio={setRequerimientos}
-        />
+      {requerimientosVisitados && (
+        <div hidden={paso !== 2}>
+          <PasoRequerimientos
+            asistentes={asistentes.cantidad ?? 0}
+            duracionHoras={duracionNumero}
+            requerimientos={requerimientos}
+            onCambio={setRequerimientos}
+          />
+        </div>
       )}
       {paso === 3 && <PasoResumen valores={valores} requerimientos={requerimientos} onIrAPaso={irAPaso} />}
 
