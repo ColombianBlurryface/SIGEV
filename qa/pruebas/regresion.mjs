@@ -3054,6 +3054,81 @@ await t('Las bebidas ya registradas siguen abriéndose sin error (catálogo y ev
   for (const e of lista.slice(0, 5)) igual((await api(`/eventos/${e.id}`)).estado, 200, `evento ${e.id}:`)
 })
 
+// ============ HU-36: eventos en un calendario (RF-45) ============
+grupo = 'HU-36 Calendario de eventos (RF-45)'
+const eventoCal = async (nombre, extra = {}) => {
+  const fecha = extra.fecha_evento || fechaLibre()
+  const r = await eventoMeseros(100, { nombre_evento: nombre + sufijo, tipo_evento: 'Corporativo', hora_inicio: '08:00', duracion_horas: 3, ...extra, fecha_evento: fecha })
+  igual(r.estado, 201, 'crear el evento:')
+  return { id: r.cuerpo.evento.id, nombre_evento: nombre + sufijo, fecha }
+}
+const verVista = async (nombre) => page.getByRole('group', { name: 'Vista del calendario' }).getByRole('button', { name: nombre, exact: true }).click()
+// El buscador salta a la fecha del evento; sirve en computador, tableta y celular
+const irEnCalendario = async (ev) => {
+  await page.goto(`${URL}/calendario`)
+  await page.getByRole('combobox', { name: 'Buscar evento en el calendario' }).fill(ev.nombre_evento)
+  await page.getByRole('option').filter({ hasText: ev.nombre_evento }).first().click()
+}
+const enPantalla = (id) => page.locator(`[data-evento="${id}"]:visible`)
+// En Día y Semana, un clic en el espacio libre de la columna: 48 px por hora desde las 8 a. m.
+const tocarHora = async (fecha, hora) => page.locator(`[data-fecha="${fecha}"]`).click({ position: { x: 12, y: (hora - 8) * 48 + 5 } })
+const nuevoEsteDia = () => page.getByRole('link', { name: 'Nuevo evento este día' }).filter({ visible: true })
+
+await t('HU-36: el menú abre el calendario y un evento registrado aparece en su fecha en Mes, Semana, Día y Agenda', async () => {
+  const ev = await eventoCal('Calendario fecha')
+  await page.goto(`${URL}/eventos`); await abrirMenu(); await page.getByRole('link', { name: 'Calendario', exact: true }).click(); await page.waitForURL('**/calendario')
+  await irEnCalendario(ev)
+  if (ANCHO >= 768) await page.locator(`[data-fecha="${ev.fecha}"] [data-evento="${ev.id}"]:visible`).waitFor()
+  else await page.getByRole('region', { name: /^Eventos del / }).locator(`[data-evento="${ev.id}"]`).waitFor()
+  for (const vista of ['Semana', 'Día']) { await verVista(vista); await page.locator(`[data-fecha="${ev.fecha}"] [data-evento="${ev.id}"]`).waitFor() }
+  await verVista('Agenda')
+  const dia = page.locator('ol > li', { has: page.locator(`[data-evento="${ev.id}"]`) }).locator('button[aria-label^="Ver el "]')
+  cierto((await dia.innerText()).split(/\s+/).includes(String(Number(ev.fecha.slice(8)))), 'en la Agenda no está bajo su fecha: ' + await dia.innerText())
+})
+await t('HU-36: al tocar un evento sale su ficha con tipo y asistentes, y «Ver detalle» abre la ventana del evento', async () => {
+  const ev = await eventoCal('Calendario ficha'); await irEnCalendario(ev); await enPantalla(ev.id).first().click()
+  const ficha = page.getByRole('dialog', { name: `Ficha de ${ev.nombre_evento}` }); await ficha.waitFor()
+  const texto = await ficha.innerText(); cierto(texto.includes('Corporativo') && texto.includes('100 asistentes') && texto.includes('8:00'), 'ficha incompleta: ' + texto)
+  await ficha.getByRole('button', { name: 'Ver detalle' }).click(); await ventanaDetalle().waitFor(); await page.keyboard.press('Escape'); await ventanaDetalle().waitFor({ state: 'detached' })
+  cierto(page.url().endsWith('/calendario'), 'al cerrar no se queda en el calendario')
+})
+await t('HU-36: los cancelados están ocultos hasta pedirlos y el filtro de estado deja solo los de ese estado', async () => {
+  const activo = await eventoCal('Calendario activo'); const cancelado = await eventoCal('Calendario cancelado', { fecha_evento: activo.fecha, hora_inicio: '14:00' })
+  igual((await api(`/eventos/${cancelado.id}/estado`, { method: 'PATCH', body: { estado: 'cancelado' } })).estado, 200, 'cancelar:')
+  try {
+    await irEnCalendario(activo); await verVista('Día'); await enPantalla(activo.id).waitFor()
+    igual(await enPantalla(cancelado.id).count(), 0, 'el cancelado se ve sin pedirlo:')
+    await page.getByRole('switch', { name: /Mostrar cancelados/ }).click(); await enPantalla(cancelado.id).waitFor()
+    await page.getByRole('group', { name: 'Filtrar por estado' }).getByRole('button', { name: /^Confirmado/ }).click()
+    await enPantalla(activo.id).waitFor({ state: 'detached' })
+  } finally {
+    await api(`/eventos/${cancelado.id}/estado`, { method: 'PATCH', body: { estado: 'planificacion' } })
+  }
+})
+await t('HU-36: un día con 3 eventos se marca «Lleno» y no ofrece crear otro; un día pasado tampoco', async () => {
+  const a = await eventoCal('Calendario lleno A')
+  for (const [letra, hora] of [['B', '12:00'], ['C', '17:00']]) await eventoCal(`Calendario lleno ${letra}`, { fecha_evento: a.fecha, hora_inicio: hora })
+  await irEnCalendario(a); await verVista('Día'); await page.getByText('3 eventos activos').waitFor(); await page.getByText('Lleno', { exact: true }).filter({ visible: true }).first().waitFor()
+  igual(await nuevoEsteDia().count(), 0, 'ofrece crear en un día lleno:')
+  await tocarHora(a.fecha, 15.5); await page.getByRole('dialog').getByText(/Día lleno/).waitFor()
+  igual(await page.getByRole('dialog').getByRole('link').count(), 0, 'la ventanita ofrece crear:'); await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Hoy', exact: true }).click(); await page.getByRole('button', { name: 'Día anterior' }).click()
+  igual(await nuevoEsteDia().count(), 0, 'ofrece crear en un día pasado:')
+})
+await t('HU-36: desde un espacio libre se registra con la fecha y la hora puestas, y al guardar o cancelar se vuelve al calendario', async () => {
+  const base = await eventoCal('Calendario crear'); await irEnCalendario(base); await verVista('Día'); await enPantalla(base.id).waitFor()
+  await tocarHora(base.fecha, 15); await page.getByRole('dialog').getByRole('link', { name: 'Nuevo evento' }).click(); await page.waitForURL('**/eventos/nuevo?*')
+  igual(await page.inputValue('input[type=date]'), base.fecha, 'fecha puesta:'); igual(await page.inputValue('#horaInicio'), '3:00', 'hora puesta:'); igual(await page.inputValue('#horaInicio-periodo'), 'pm', 'a. m./p. m.:')
+  const nombre = 'Creado desde el calendario' + sufijo
+  await page.fill('input[placeholder="Ej. Boda Martínez & Gómez"]', nombre); await page.selectOption('select', 'Boda'); await page.fill('input[placeholder="Ej. 6"]', '4'); await page.getByLabel('Número de asistentes').fill('80')
+  await aRequerimientos(); await page.getByRole('button', { name: /^Siguiente/ }).click(); await page.getByRole('button', { name: 'Guardar evento' }).click()
+  await page.waitForURL('**/calendario'); await page.getByText(`Evento «${nombre}» registrado en planificación.`).waitFor()
+  const nuevo = (await api('/eventos')).cuerpo.find((e) => e.nombre_evento === nombre)
+  await enPantalla(nuevo.id).waitFor(); igual(await page.getByRole('group', { name: 'Vista del calendario' }).locator('[aria-pressed=true]').innerText(), 'Día', 'vista al volver:')
+  await nuevoEsteDia().click(); await page.waitForURL('**/eventos/nuevo?*'); await page.getByRole('link', { name: 'Cancelar' }).click()
+  await page.getByRole('button', { name: 'Sí, salir' }).click(); await page.waitForURL('**/calendario'); await enPantalla(nuevo.id).waitFor()
+})
+
 // ============ Corrección HU-20 / HU-15: el costo de un alimento en gramos se calcula con el precio por kilo ============
 grupo = 'HU-20 Costo de alimentos en gramos'
 const platoPorKilo = async (nombre, precio) => (await api('/catalogo', { method: 'POST', body: { nombre: nombre + sufijo, clasificacion: 'alimento', tipo_calculo: 'porcion_persona', porcion_por_persona: 100, precio_unitario: precio } })).cuerpo

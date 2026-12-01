@@ -271,6 +271,19 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 🤖 **Sin historial:** un cocinero quitado del evento ya no aparece (y si se vuelve a asignar entra «por confirmar»); eliminarlo del personal borra sus asignaciones de todos los eventos.
 - [ ] 👀 Probado primero en QA y después en producción.
 
+### HU-36 · Consultar eventos en calendario (RF-45)
+
+> **Sin SQL.** El calendario usa la lista de eventos que ya existe; el endpoint propio del ticket queda para la siguiente entrega.
+
+- [ ] 🤖👀 **Menú y fecha:** «Calendario» en el menú; cada evento registrado aparece en su fecha, en las vistas de Mes, Semana, Día y Agenda.
+- [ ] 🤖👀 **Ficha:** al tocar un evento salen su horario, tipo y asistentes; «Ver detalle» abre la ventana del evento y al cerrarla se sigue en el calendario.
+- [ ] 🤖👀 **Estados:** el color es el mismo de Eventos; los cancelados se ven solo con «Mostrar cancelados»; el filtro de estado deja solo los de ese estado.
+- [ ] 🤖👀 **Cupo:** un día con 3 eventos activos dice «Lleno» y no ofrece crear otro; un día pasado tampoco.
+- [ ] 🤖👀 **Crear desde el calendario:** tocar un espacio libre ofrece «Nuevo evento» con la fecha (y la hora en Semana y Día) puestas; al guardar o cancelar se vuelve al calendario.
+- [ ] 👀 **Buscador y resumen:** el buscador salta a la fecha del evento y lo resalta; las tarjetas muestran eventos, asistentes y días llenos del mes.
+- [ ] 👀 **Aspecto:** revisar en modo claro y oscuro, y en el celular (mes con puntos y la lista del día debajo).
+- [ ] 👀 Probado primero en QA y después en producción.
+
 ### Corrección HU-20 / HU-15 · Costo de los alimentos en gramos
 
 > **SQL de datos** ([`docs/sql-hu-20-costo-gramos.sql`](../docs/sql-hu-20-costo-gramos.sql)): va **después** de desplegar el código y arregla los costos ya guardados.
