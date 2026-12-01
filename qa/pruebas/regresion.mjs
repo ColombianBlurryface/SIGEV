@@ -2362,20 +2362,21 @@ await t('HU-51: el aviso «Estado actualizado» sigue a la vista después de que
 
 // ============ HU-33 · Fecha límite de los recursos del balance (RF-42) ============
 grupo = 'HU-33 Fecha límite de los recursos del balance (RF-42)'
-// Un evento con un DJ (siempre queda «pendiente» en el balance) y un ingrediente por comprar; devuelve su fecha y el recurso del DJ
+// Un evento con una carpa que no está en el inventario (siempre queda «pendiente») y un ingrediente por comprar; devuelve su
+// fecha y el recurso de la carpa. Los servicios adicionales no sirven aquí: no entran al balance (HU-39)
 const diaDe = (iso, delta) => new Date(Date.parse(iso + 'T00:00:00Z') + delta * 86400000).toISOString().slice(0, 10)
 const eventoConFechaLimite = async (nombre) => {
   const alimento = (await api('/catalogo')).cuerpo.find((x) => x.clasificacion === 'alimento' && x.activo !== false)
   const fecha = fechaLibre()
   const r = await api('/eventos', { method: 'POST', body: { nombre_evento: nombre + sufijo, fecha_evento: fecha, tipo_evento: 'Boda', duracion_horas: 5, asistentes: 100,
     productos: [{ producto_id: alimento.id, porcion_por_persona: 150, componentes_menu: 'Plato HU33' }],
-    servicios_adicionales: [{ tipo: 'dj', descripcion: 'DJ HU33' + sufijo, cantidad: 1, horas: 3, tipo_cobro: 'por_hora', valor_unitario: 50000 }] } })
+    servicios_adicionales: [{ tipo: 'mobiliario', descripcion: 'Carpa HU33' + sufijo, cantidad: 1 }] } })
   igual(r.estado, 201, 'crear el evento de la prueba:')
   const id = r.cuerpo.evento.id
   const balance = (await api(`/eventos/${id}/balance`)).cuerpo
-  const dj = balance.recursos.find((x) => x.recurso_nombre === 'DJ HU33' + sufijo)
-  cierto(dj, 'el DJ no está en el balance')
-  return { id, nombre: nombre + sufijo, fecha, dj }
+  const carpa = balance.recursos.find((x) => x.recurso_nombre === 'Carpa HU33' + sufijo)
+  cierto(carpa, 'la carpa no está en el balance')
+  return { id, nombre: nombre + sufijo, fecha, carpa }
 }
 const balanceDeEvento = async (id) => (await api(`/eventos/${id}/balance`)).cuerpo
 const ponerFechaLimite = (id, recursoId, fecha) => api(`/eventos/${id}/balance/recursos/${recursoId}/fecha-limite`, { method: 'PUT', body: { deadline_date: fecha } })
@@ -2388,86 +2389,86 @@ const abrirBalance = async (id) => {
 
 await t('HU-33 · Escenario 1: se fija la fecha límite de un recurso pendiente y el balance la muestra (también en el contrato oficial, con item_id)', async () => {
   const ev = await eventoConFechaLimite('Fecha límite E1'); const limite = diaDe(ev.fecha, -5)
-  igual(ev.dj.fecha_limite, null, 'un recurso nuevo no debe traer fecha:')
-  const r = await ponerFechaLimite(ev.id, ev.dj.id, limite)
-  igual(r.estado, 200, 'PUT:'); igual(r.cuerpo.deadline_date, limite, 'respuesta:'); igual(r.cuerpo.item_id, String(ev.dj.id), 'item_id:'); igual(r.cuerpo.event_id, String(ev.id), 'event_id:')
+  igual(ev.carpa.fecha_limite, null, 'un recurso nuevo no debe traer fecha:')
+  const r = await ponerFechaLimite(ev.id, ev.carpa.id, limite)
+  igual(r.estado, 200, 'PUT:'); igual(r.cuerpo.deadline_date, limite, 'respuesta:'); igual(r.cuerpo.item_id, String(ev.carpa.id), 'item_id:'); igual(r.cuerpo.event_id, String(ev.id), 'event_id:')
   cierto(/actualizada correctamente/.test(r.cuerpo.message), 'mensaje: ' + r.cuerpo.message)
-  igual((await recursoDe(ev.id, ev.dj.id)).fecha_limite, limite, 'al consultar de nuevo el balance:')
-  const oficial = (await balanceDeEvento(ev.id)).categories.flatMap((c) => c.items).find((i) => i.item_id === String(ev.dj.id))
-  cierto(oficial, 'el DJ no está en el contrato oficial con su item_id'); igual(oficial.deadline_date, limite, 'deadline_date del contrato oficial:')
+  igual((await recursoDe(ev.id, ev.carpa.id)).fecha_limite, limite, 'al consultar de nuevo el balance:')
+  const oficial = (await balanceDeEvento(ev.id)).categories.flatMap((c) => c.items).find((i) => i.item_id === String(ev.carpa.id))
+  cierto(oficial, 'la carpa no está en el contrato oficial con su item_id'); igual(oficial.deadline_date, limite, 'deadline_date del contrato oficial:')
   return limite
 })
 await t('HU-33 · Escenario 1 (ruta del contrato): PUT /eventos/{id}/logistics-balance/items/{itemId}/deadline hace lo mismo', async () => {
   const ev = await eventoConFechaLimite('Fecha límite ruta'); const limite = diaDe(ev.fecha, -2)
-  const r = await api(`/eventos/${ev.id}/logistics-balance/items/${ev.dj.id}/deadline`, { method: 'PUT', body: { deadline_date: limite } })
-  igual(r.estado, 200, 'PUT:'); igual((await recursoDe(ev.id, ev.dj.id)).fecha_limite, limite, 'fecha:')
+  const r = await api(`/eventos/${ev.id}/logistics-balance/items/${ev.carpa.id}/deadline`, { method: 'PUT', body: { deadline_date: limite } })
+  igual(r.estado, 200, 'PUT:'); igual((await recursoDe(ev.id, ev.carpa.id)).fecha_limite, limite, 'fecha:')
 })
 await t('HU-33 · Escenario 2: una fecha posterior a la del evento se rechaza (400, dice la fecha del evento); el mismo día sí se permite', async () => {
   const ev = await eventoConFechaLimite('Fecha límite E2')
-  const tarde = await ponerFechaLimite(ev.id, ev.dj.id, diaDe(ev.fecha, 5))
+  const tarde = await ponerFechaLimite(ev.id, ev.carpa.id, diaDe(ev.fecha, 5))
   igual(tarde.estado, 400, 'cinco días después:'); cierto(/no puede ser posterior a la fecha del evento/.test(tarde.cuerpo.detalle), 'mensaje: ' + tarde.cuerpo.detalle)
   cierto(tarde.cuerpo.detalle.includes(ev.fecha.split('-').reverse().join('/')), 'no dice la fecha del evento: ' + tarde.cuerpo.detalle)
-  igual((await ponerFechaLimite(ev.id, ev.dj.id, diaDe(ev.fecha, 1))).estado, 400, 'un día después:')
-  igual((await recursoDe(ev.id, ev.dj.id)).fecha_limite, null, 'lo rechazado no debe quedar guardado:')
-  igual((await ponerFechaLimite(ev.id, ev.dj.id, ev.fecha)).estado, 200, 'el mismo día del evento:')
+  igual((await ponerFechaLimite(ev.id, ev.carpa.id, diaDe(ev.fecha, 1))).estado, 400, 'un día después:')
+  igual((await recursoDe(ev.id, ev.carpa.id)).fecha_limite, null, 'lo rechazado no debe quedar guardado:')
+  igual((await ponerFechaLimite(ev.id, ev.carpa.id, ev.fecha)).estado, 200, 'el mismo día del evento:')
 })
 await t('HU-33 · Escenario 3: cambiar la fecha sobrescribe la anterior, el recurso no se duplica y la fecha sobrevive a sincronizar el balance', async () => {
   const ev = await eventoConFechaLimite('Fecha límite E3'); const antes = (await balanceDeEvento(ev.id)).recursos.length
-  await ponerFechaLimite(ev.id, ev.dj.id, diaDe(ev.fecha, -10))
-  const nueva = diaDe(ev.fecha, -8); igual((await ponerFechaLimite(ev.id, ev.dj.id, nueva)).estado, 200, 'segundo PUT:')
+  await ponerFechaLimite(ev.id, ev.carpa.id, diaDe(ev.fecha, -10))
+  const nueva = diaDe(ev.fecha, -8); igual((await ponerFechaLimite(ev.id, ev.carpa.id, nueva)).estado, 200, 'segundo PUT:')
   const b = await balanceDeEvento(ev.id)
-  igual(b.recursos.length, antes, 'cantidad de recursos del balance:'); igual(b.recursos.filter((x) => x.recurso_nombre === ev.dj.recurso_nombre).length, 1, 'filas del DJ:')
-  igual((await recursoDe(ev.id, ev.dj.id)).fecha_limite, nueva, 'la fecha nueva:')
+  igual(b.recursos.length, antes, 'cantidad de recursos del balance:'); igual(b.recursos.filter((x) => x.recurso_nombre === ev.carpa.recurso_nombre).length, 1, 'filas de la carpa:')
+  igual((await recursoDe(ev.id, ev.carpa.id)).fecha_limite, nueva, 'la fecha nueva:')
   const sync = (await api(`/eventos/${ev.id}/balance/sincronizar`, { method: 'POST' })).cuerpo
-  igual(sync.recursos.find((x) => x.id === ev.dj.id).fecha_limite, nueva, 'tras sincronizar:')
+  igual(sync.recursos.find((x) => x.id === ev.carpa.id).fecha_limite, nueva, 'tras sincronizar:')
 })
 await t('HU-33 · RF-42: con deadline_date null se quita la fecha límite', async () => {
   const ev = await eventoConFechaLimite('Fecha límite quitar')
-  await ponerFechaLimite(ev.id, ev.dj.id, diaDe(ev.fecha, -3))
-  const r = await ponerFechaLimite(ev.id, ev.dj.id, null)
+  await ponerFechaLimite(ev.id, ev.carpa.id, diaDe(ev.fecha, -3))
+  const r = await ponerFechaLimite(ev.id, ev.carpa.id, null)
   igual(r.estado, 200, 'PUT null:'); igual(r.cuerpo.deadline_date, null, 'respuesta:'); cierto(/eliminada/.test(r.cuerpo.message), r.cuerpo.message)
-  igual((await recursoDe(ev.id, ev.dj.id)).fecha_limite, null, 'balance:')
+  igual((await recursoDe(ev.id, ev.carpa.id)).fecha_limite, null, 'balance:')
 })
 await t('HU-33 · Validaciones: sin fecha, formato incorrecto, día que no existe, recurso de otro evento o inexistente, y sin sesión', async () => {
   const ev = await eventoConFechaLimite('Fecha límite validar'); const otro = await eventoConFechaLimite('Fecha límite otro')
-  const ruta = `/eventos/${ev.id}/balance/recursos/${ev.dj.id}/fecha-limite`
+  const ruta = `/eventos/${ev.id}/balance/recursos/${ev.carpa.id}/fecha-limite`
   igual((await api(ruta, { method: 'PUT', body: {} })).estado, 400, 'sin fecha:')
-  for (const mala of ['15/10/2026', '2026-02-30', '2026-13-01', 'mañana', 20261015]) igual((await ponerFechaLimite(ev.id, ev.dj.id, mala)).estado, 400, `«${mala}»:`)
+  for (const mala of ['15/10/2026', '2026-02-30', '2026-13-01', 'mañana', 20261015]) igual((await ponerFechaLimite(ev.id, ev.carpa.id, mala)).estado, 400, `«${mala}»:`)
   igual((await ponerFechaLimite(ev.id, 999999999, diaDe(ev.fecha, -1))).estado, 404, 'recurso inexistente:')
-  igual((await ponerFechaLimite(ev.id, otro.dj.id, diaDe(ev.fecha, -1))).estado, 404, 'recurso de otro evento:')
-  igual((await recursoDe(otro.id, otro.dj.id)).fecha_limite, null, 'el recurso del otro evento no debe cambiar:')
+  igual((await ponerFechaLimite(ev.id, otro.carpa.id, diaDe(ev.fecha, -1))).estado, 404, 'recurso de otro evento:')
+  igual((await recursoDe(otro.id, otro.carpa.id)).fecha_limite, null, 'el recurso del otro evento no debe cambiar:')
   igual((await api(`/eventos/${ev.id}/balance/recursos/abc/fecha-limite`, { method: 'PUT', body: { deadline_date: ev.fecha } })).estado, 400, 'id no numérico:')
   const guardado = TOKEN; TOKEN = null
-  try { igual((await ponerFechaLimite(ev.id, ev.dj.id, diaDe(ev.fecha, -1))).estado, 401, 'sin sesión:') } finally { TOKEN = guardado }
+  try { igual((await ponerFechaLimite(ev.id, ev.carpa.id, diaDe(ev.fecha, -1))).estado, 401, 'sin sesión:') } finally { TOKEN = guardado }
 })
 await t('HU-33 · Pantalla: cada recurso pendiente del balance tiene su campo de fecha; se guarda con «Guardar», sigue ahí al recargar y el calendario no pasa del día del evento', async () => {
   const ev = await eventoConFechaLimite('Fecha límite pantalla'); const limite = diaDe(ev.fecha, -4)
   await abrirBalance(ev.id)
-  const campo = page.getByLabel(`Fecha límite de ${ev.dj.recurso_nombre}`, { exact: true })
-  igual(await campo.inputValue(), '', 'campo del DJ al inicio:'); igual(await campo.getAttribute('max'), ev.fecha, 'máximo del calendario:')
+  const campo = page.getByLabel(`Fecha límite de ${ev.carpa.recurso_nombre}`, { exact: true })
+  igual(await campo.inputValue(), '', 'campo de la carpa al inicio:'); igual(await campo.getAttribute('max'), ev.fecha, 'máximo del calendario:')
   cierto((await page.getByRole('region', { name: 'Balance Logístico del Evento' }).locator('input[type=date]').count()) >= 3, 'faltan campos de fecha en los recursos pendientes')
   await campo.fill(limite); await page.getByRole('button', { name: 'Guardar', exact: true }).click(); await page.getByText('Fecha límite guardada.').waitFor()
-  await abrirBalance(ev.id); igual(await page.getByLabel(`Fecha límite de ${ev.dj.recurso_nombre}`, { exact: true }).inputValue(), limite, 'tras recargar:')
+  await abrirBalance(ev.id); igual(await page.getByLabel(`Fecha límite de ${ev.carpa.recurso_nombre}`, { exact: true }).inputValue(), limite, 'tras recargar:')
 })
 await t('HU-33 · Pantalla: una fecha posterior al evento muestra el motivo con la fecha del evento y no se guarda; «Quitar» la borra', async () => {
   const ev = await eventoConFechaLimite('Fecha límite pantalla error')
   await abrirBalance(ev.id)
-  const campo = page.getByLabel(`Fecha límite de ${ev.dj.recurso_nombre}`, { exact: true })
+  const campo = page.getByLabel(`Fecha límite de ${ev.carpa.recurso_nombre}`, { exact: true })
   await campo.fill(diaDe(ev.fecha, 6)); await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   const aviso = page.getByRole('alert').filter({ hasText: 'no puede ser posterior' }); await aviso.waitFor()
   cierto((await aviso.innerText()).includes(ev.fecha.split('-').reverse().join('/')), 'el mensaje no dice la fecha del evento: ' + await aviso.innerText())
   igual(await campo.getAttribute('aria-invalid'), 'true', 'campo marcado:')
-  igual((await recursoDe(ev.id, ev.dj.id)).fecha_limite, null, 'no debe haberse guardado:')
+  igual((await recursoDe(ev.id, ev.carpa.id)).fecha_limite, null, 'no debe haberse guardado:')
   await campo.fill(diaDe(ev.fecha, -1)); await page.getByRole('button', { name: 'Guardar', exact: true }).click(); await page.getByText('Fecha límite guardada.').waitFor()
-  await page.getByRole('button', { name: `Quitar la fecha de ${ev.dj.recurso_nombre}` }).click(); await page.getByText('Fecha límite quitada.').waitFor()
-  igual(await campo.inputValue(), '', 'tras quitar:'); igual((await recursoDe(ev.id, ev.dj.id)).fecha_limite, null, 'balance tras quitar:')
+  await page.getByRole('button', { name: `Quitar la fecha de ${ev.carpa.recurso_nombre}` }).click(); await page.getByText('Fecha límite quitada.').waitFor()
+  igual(await campo.inputValue(), '', 'tras quitar:'); igual((await recursoDe(ev.id, ev.carpa.id)).fecha_limite, null, 'balance tras quitar:')
 })
 await t('HU-33 · Pantalla: un recurso que ya está listo deja de ofrecer el campo, pero sigue mostrando su fecha límite como texto', async () => {
   const ev = await eventoConFechaLimite('Fecha límite listo')
-  await ponerFechaLimite(ev.id, ev.dj.id, diaDe(ev.fecha, -3))
-  igual((await api(`/eventos/${ev.id}/balance/recursos/${ev.dj.id}`, { method: 'PATCH', body: { estado: 'disponible' } })).estado, 200, 'marcar listo:')
+  await ponerFechaLimite(ev.id, ev.carpa.id, diaDe(ev.fecha, -3))
+  igual((await api(`/eventos/${ev.id}/balance/recursos/${ev.carpa.id}`, { method: 'PATCH', body: { estado: 'disponible' } })).estado, 200, 'marcar listo:')
   await abrirBalance(ev.id)
-  igual(await page.getByLabel(`Fecha límite de ${ev.dj.recurso_nombre}`, { exact: true }).count(), 0, 'sigue el campo editable:')
+  igual(await page.getByLabel(`Fecha límite de ${ev.carpa.recurso_nombre}`, { exact: true }).count(), 0, 'sigue el campo editable:')
   igual(await page.getByText(/^Fecha límite: /).count(), 1, 'falta la fecha como texto:')
 })
 
@@ -2478,21 +2479,21 @@ const itemOficial = async (id, recursoId) => (await balanceDeEvento(id)).categor
 
 await t('HU-34 · Escenario 1: PATCH …/items/{id}/status con AVAILABLE deja el recurso disponible y sin déficit, y se mantiene al consultar y al sincronizar', async () => {
   const ev = await eventoConFechaLimite('Estado manual E1')
-  const antes = await itemOficial(ev.id, ev.dj.id)
+  const antes = await itemOficial(ev.id, ev.carpa.id)
   igual(antes.status, 'PENDING', 'antes:'); cierto(antes.deficit_quantity > 0, 'antes debía tener déficit')
-  const r = await estadoManual(ev.id, ev.dj.id, 'AVAILABLE')
-  igual(r.estado, 200, 'PATCH:'); igual(r.cuerpo.status, 'AVAILABLE', 'status:'); igual(r.cuerpo.item_id, String(ev.dj.id), 'item_id:'); igual(r.cuerpo.event_id, String(ev.id), 'event_id:')
+  const r = await estadoManual(ev.id, ev.carpa.id, 'AVAILABLE')
+  igual(r.estado, 200, 'PATCH:'); igual(r.cuerpo.status, 'AVAILABLE', 'status:'); igual(r.cuerpo.item_id, String(ev.carpa.id), 'item_id:'); igual(r.cuerpo.event_id, String(ev.id), 'event_id:')
   cierto(/actualizado correctamente/.test(r.cuerpo.message), 'mensaje: ' + r.cuerpo.message)
   const verificar = async (cuando) => {
-    const i = await itemOficial(ev.id, ev.dj.id)
+    const i = await itemOficial(ev.id, ev.carpa.id)
     igual(i.status, 'AVAILABLE', cuando + ' status:'); igual(i.deficit_quantity, 0, cuando + ' déficit:'); igual(i.available_quantity, i.required_quantity, cuando + ' disponible = requerido:')
   }
   await verificar('al consultar'); await api(`/eventos/${ev.id}/balance/sincronizar`, { method: 'POST' }); await verificar('tras sincronizar')
-  igual((await balanceDeEvento(ev.id)).recursos.find((x) => x.id === ev.dj.id).is_manually_fulfilled, true, 'marca manual:')
+  igual((await balanceDeEvento(ev.id)).recursos.find((x) => x.id === ev.carpa.id).is_manually_fulfilled, true, 'marca manual:')
 })
 await t('HU-34 · Escenario 2: cost, price e invoice_number se ignoran: el cambio de estado se hace y no se guarda ni se devuelve nada contable', async () => {
   const ev = await eventoConFechaLimite('Estado manual E2')
-  const r = await estadoManual(ev.id, ev.dj.id, 'AVAILABLE', { cost: 50000, price: 1000, invoice_number: 'A-123', factura: 'F-9', comprobante: 'C-1' })
+  const r = await estadoManual(ev.id, ev.carpa.id, 'AVAILABLE', { cost: 50000, price: 1000, invoice_number: 'A-123', factura: 'F-9', comprobante: 'C-1' })
   igual(r.estado, 200, 'PATCH:'); igual(r.cuerpo.status, 'AVAILABLE', 'status:')
   const texto = JSON.stringify(await balanceDeEvento(ev.id)) + JSON.stringify(r.cuerpo)
   cierto(!/50000|A-123|F-9|C-1|invoice|factura|comprobante/i.test(texto), 'aparece algo de lo inyectado en las respuestas')
@@ -2500,40 +2501,40 @@ await t('HU-34 · Escenario 2: cost, price e invoice_number se ignoran: el cambi
 })
 await t('HU-34 · Escenario 3: PENDING deshace la marca manual y el balance vuelve a calcular el déficit real', async () => {
   const ev = await eventoConFechaLimite('Estado manual E3')
-  const real = await itemOficial(ev.id, ev.dj.id)
-  await estadoManual(ev.id, ev.dj.id, 'AVAILABLE'); igual((await itemOficial(ev.id, ev.dj.id)).deficit_quantity, 0, 'marcado:')
-  const r = await estadoManual(ev.id, ev.dj.id, 'PENDING'); igual(r.estado, 200, 'PATCH PENDING:')
-  const i = await itemOficial(ev.id, ev.dj.id)
+  const real = await itemOficial(ev.id, ev.carpa.id)
+  await estadoManual(ev.id, ev.carpa.id, 'AVAILABLE'); igual((await itemOficial(ev.id, ev.carpa.id)).deficit_quantity, 0, 'marcado:')
+  const r = await estadoManual(ev.id, ev.carpa.id, 'PENDING'); igual(r.estado, 200, 'PATCH PENDING:')
+  const i = await itemOficial(ev.id, ev.carpa.id)
   igual(i.status, real.status, 'estado real restaurado:'); igual(i.deficit_quantity, real.deficit_quantity, 'déficit real restaurado:'); igual(i.available_quantity, real.available_quantity, 'disponible real restaurado:')
-  igual((await balanceDeEvento(ev.id)).recursos.find((x) => x.id === ev.dj.id).is_manually_fulfilled, false, 'marca manual:')
+  igual((await balanceDeEvento(ev.id)).recursos.find((x) => x.id === ev.carpa.id).is_manually_fulfilled, false, 'marca manual:')
 })
 await t('HU-34 · Validaciones: no existe «comprado», un estado raro o vacío da 400, un recurso inexistente o de otro evento 404, y sin sesión 401', async () => {
   const ev = await eventoConFechaLimite('Estado manual validar'); const otro = await eventoConFechaLimite('Estado manual otro')
-  for (const mal of ['BOUGHT', 'COMPRADO', 'cualquier cosa', '']) igual((await estadoManual(ev.id, ev.dj.id, mal)).estado, 400, `«${mal}»:`)
-  igual((await api(`/eventos/${ev.id}/logistics-balance/items/${ev.dj.id}/status`, { method: 'PATCH', body: {} })).estado, 400, 'sin estado:')
+  for (const mal of ['BOUGHT', 'COMPRADO', 'cualquier cosa', '']) igual((await estadoManual(ev.id, ev.carpa.id, mal)).estado, 400, `«${mal}»:`)
+  igual((await api(`/eventos/${ev.id}/logistics-balance/items/${ev.carpa.id}/status`, { method: 'PATCH', body: {} })).estado, 400, 'sin estado:')
   igual((await estadoManual(ev.id, 999999999, 'AVAILABLE')).estado, 404, 'recurso inexistente:')
-  igual((await estadoManual(ev.id, otro.dj.id, 'AVAILABLE')).estado, 404, 'recurso de otro evento:')
-  igual((await itemOficial(otro.id, otro.dj.id)).status, 'PENDING', 'el recurso del otro evento no debe cambiar:')
+  igual((await estadoManual(ev.id, otro.carpa.id, 'AVAILABLE')).estado, 404, 'recurso de otro evento:')
+  igual((await itemOficial(otro.id, otro.carpa.id)).status, 'PENDING', 'el recurso del otro evento no debe cambiar:')
   const guardado = TOKEN; TOKEN = null
-  try { igual((await estadoManual(ev.id, ev.dj.id, 'AVAILABLE')).estado, 401, 'sin sesión:') } finally { TOKEN = guardado }
+  try { igual((await estadoManual(ev.id, ev.carpa.id, 'AVAILABLE')).estado, 401, 'sin sesión:') } finally { TOKEN = guardado }
 })
 await t('HU-34 · Pantalla: cambiar un recurso a «Listo» lo deja marcado a mano y sin déficit; «Deshacer» devuelve el estado real', async () => {
   const ev = await eventoConFechaLimite('Estado manual pantalla')
   await abrirBalance(ev.id)
   const region = page.getByRole('region', { name: 'Balance Logístico del Evento' })
-  const fila = region.getByText(ev.dj.recurso_nombre, { exact: true }).locator('xpath=ancestor::div[contains(@class,"sm:justify-between")][1]')
+  const fila = region.getByText(ev.carpa.recurso_nombre, { exact: true }).locator('xpath=ancestor::div[contains(@class,"sm:justify-between")][1]')
   igual(await fila.getByTitle('Modificar estado del recurso').inputValue(), 'pendiente', 'estado inicial:')
   const listosAntes = Number((await region.getByText('Listos', { exact: true }).locator('xpath=following-sibling::span').innerText()).trim())
   await fila.getByTitle('Modificar estado del recurso').selectOption('disponible')
   await fila.getByText('Marcado como listo a mano').waitFor()
   igual(await fila.getByTitle('Modificar estado del recurso').inputValue(), 'disponible', 'estado tras marcar:')
   igual(Number((await region.getByText('Listos', { exact: true }).locator('xpath=following-sibling::span').innerText()).trim()), listosAntes + 1, 'contador «Listos»:')
-  igual((await itemOficial(ev.id, ev.dj.id)).deficit_quantity, 0, 'déficit en la API:')
+  igual((await itemOficial(ev.id, ev.carpa.id)).deficit_quantity, 0, 'déficit en la API:')
   await abrirBalance(ev.id); await region.getByText('Marcado como listo a mano').waitFor()   // sigue marcado al recargar
-  await page.getByRole('button', { name: `Deshacer el cambio manual de ${ev.dj.recurso_nombre}` }).click()
+  await page.getByRole('button', { name: `Deshacer el cambio manual de ${ev.carpa.recurso_nombre}` }).click()
   await fila.getByText('Marcado como listo a mano').waitFor({ state: 'detached' })
   igual(await fila.getByTitle('Modificar estado del recurso').inputValue(), 'pendiente', 'estado tras deshacer:')
-  igual((await itemOficial(ev.id, ev.dj.id)).status, 'PENDING', 'estado real en la API:')
+  igual((await itemOficial(ev.id, ev.carpa.id)).status, 'PENDING', 'estado real en la API:')
 })
 await t('HU-34 · Pantalla: «Pendiente» no se puede elegir a mano (solo se muestra cuando el sistema lo calcula); volver al estado calculado es «Deshacer»', async () => {
   const ev = await eventoConFechaLimite('Estado manual sin pendiente')
@@ -2542,9 +2543,9 @@ await t('HU-34 · Pantalla: «Pendiente» no se puede elegir a mano (solo se mue
   const selectores = region.getByTitle('Modificar estado del recurso')
   cierto(await selectores.count() >= 3, 'faltan selectores de estado')
   igual(await region.locator('option[value=pendiente]:not([disabled])').count(), 0, 'opciones «Pendiente» que se pueden elegir:')
-  const fila = region.getByText(ev.dj.recurso_nombre, { exact: true }).locator('xpath=ancestor::div[contains(@class,"sm:justify-between")][1]')
-  igual(await fila.getByTitle('Modificar estado del recurso').inputValue(), 'pendiente', 'el DJ calculado como pendiente debe mostrarse así:')
-  igual(await fila.locator('option[value=pendiente]').isDisabled(), true, 'la opción «Pendiente» del DJ debe estar deshabilitada:')
+  const fila = region.getByText(ev.carpa.recurso_nombre, { exact: true }).locator('xpath=ancestor::div[contains(@class,"sm:justify-between")][1]')
+  igual(await fila.getByTitle('Modificar estado del recurso').inputValue(), 'pendiente', 'la carpa calculada como pendiente debe mostrarse así:')
+  igual(await fila.locator('option[value=pendiente]').isDisabled(), true, 'la opción «Pendiente» de la carpa debe estar deshabilitada:')
   const textos = await fila.getByTitle('Modificar estado del recurso').locator('option:not([disabled])').allInnerTexts()
   igual(textos.join('|'), 'Listo|Por comprar|Por conseguir', 'opciones elegibles:')
 })
@@ -3429,7 +3430,7 @@ const abrirFicha = async (ev) => {
   return ficha
 }
 
-await t('API: devuelve tipo, asistentes y estado; sin nada cargado «sin configurar» y con un servicio pendiente «faltan recursos», igual que el balance', async () => {
+await t('API: devuelve tipo, asistentes y estado; sin nada cargado «sin configurar» y con un servicio contratado y sin personal «faltan recursos», igual que el balance', async () => {
   const vacio = await eventoFicha('Ficha vacía'); const r = await resumenDe(vacio.id); igual(r.estado, 200, 'estado:')
   igual(r.cuerpo.event_type, 'Corporativo'); igual(r.cuerpo.guest_count, 100); igual(r.cuerpo.title, vacio.nombre_evento); igual(r.cuerpo.logistics_status, 'NOT_STARTED')
   const ev = await eventoFicha('Ficha pendiente', { servicios_adicionales: UN_SERVICIO }); const p = (await resumenDe(ev.id)).cuerpo; igual(p.logistics_status, 'PENDING_RESOURCES')
@@ -3448,11 +3449,11 @@ await t('API: evento inexistente o identificador incorrecto responde 404; sin se
 })
 await t('Pantalla: al elegir un evento en el calendario se ven su tipo, sus asistentes y lo que falta; «Ver balance» abre solo los faltantes', async () => {
   const ev = await eventoFicha('Ficha en pantalla', { servicios_adicionales: UN_SERVICIO }); const ficha = await abrirFicha(ev)
-  await ficha.getByText(/Faltan 3 de 3 recursos/).waitFor()
+  await ficha.getByText(/Faltan 2 de 2 recursos/).waitFor()
   const texto = await ficha.innerText(); cierto(texto.includes('Corporativo') && texto.includes('100 asistentes'), 'falta el tipo o los asistentes: ' + texto)
   await ficha.getByRole('button', { name: 'Ver balance' }).click()
   const balance = page.getByRole('dialog', { name: 'Balance Logístico' }); await balance.waitFor()
-  await balance.getByRole('button', { name: /Solo faltantes \(3\)/, pressed: true }).waitFor()
+  await balance.getByRole('button', { name: /Solo faltantes \(2\)/, pressed: true }).waitFor()
   await page.keyboard.press('Escape'); await balance.waitFor({ state: 'detached' })
 })
 await t('Pantalla: la ficha dice «Todo cubierto» o «Sin configurar»; en un cancelado dice «No aplica» y no ofrece el balance', async () => {
@@ -3465,6 +3466,57 @@ await t('Pantalla: la ficha dice «Todo cubierto» o «Sin configurar»; en un c
     igual(await ficha.getByRole('button', { name: 'Ver balance' }).count(), 0, 'ofrece el balance:')
     await ficha.getByRole('button', { name: 'Ver detalle' }).click(); await ventanaDetalle().waitFor()
   } finally { await cancelarEvento(vacio.id, 'planificacion') }
+})
+
+// ============ HU-38 y HU-39: servicios opcionales (RF-06, RF-47, RF-48) ============
+grupo = 'HU-38 y HU-39 Servicios opcionales (RF-47, RF-48)'
+const OPC_DJ = { tipo: 'dj', descripcion: 'DJ opcional', cantidad: 1, tipo_cobro: 'por_hora', horas: 3, valor_unitario: 100000 }
+const OPC_MAGIA = { tipo: 'entretenimiento', descripcion: 'Show de magia', cantidad: 1, tipo_cobro: 'por_servicio', valor_unitario: 250000 }
+const OPC_MUSICA = { tipo: 'musica_en_vivo', descripcion: 'Música en vivo', cantidad: 2, tipo_cobro: 'por_servicio', valor_unitario: 400000 }
+const eventoOpcional = async (nombre, extra = {}) => {
+  const datos = { nombre_evento: nombre + sufijo, fecha_evento: fechaLibre(), tipo_evento: 'Boda', duracion_horas: 5, asistentes: 100, ...extra }
+  const r = await api('/eventos', { method: 'POST', body: datos })
+  igual(r.estado, 201, 'crear el evento:')
+  return { id: r.cuerpo.evento.id, datos }
+}
+const editarServicios = (ev, servicios) => api(`/eventos/${ev.id}`, { method: 'PUT', body: { ...ev.datos, productos: ev.datos.productos || [], servicios_adicionales: servicios } })
+// Lo que importa del balance: cada recurso con sus cantidades y estado, y los totales
+const fotoDelBalance = async (id) => {
+  const b = (await api(`/eventos/${id}/balance`)).cuerpo
+  return JSON.stringify({ recursos: b.recursos.map((r) => [r.categoria, r.recurso_nombre, r.cantidad_requerida, r.cantidad_disponible, r.status]), resumen: b.resumen })
+}
+
+await t('HU-38: los servicios (DJ, entretenimiento, música) se registran, se consultan en el evento y su valor suma al costo; al editar se agregan más', async () => {
+  const ev = await eventoOpcional('Opcionales', { servicios_adicionales: [OPC_DJ, OPC_MAGIA] })
+  let d = await detalleDe(ev.id); igual(d.servicios_adicionales.map((s) => s.tipo).sort().join(), 'dj,entretenimiento', 'servicios:')
+  igual(Number(d.resumen_presupuesto.costo_servicios), 550000, 'costo de servicios:'); igual(Number(d.resumen_presupuesto.costo_total_estimado), 550000, 'costo total:')
+  igual((await editarServicios(ev, [OPC_DJ, OPC_MAGIA, OPC_MUSICA])).estado, 200, 'editar:')
+  d = await detalleDe(ev.id); igual(d.servicios_adicionales.length, 3, 'tras editar:'); igual(Number(d.resumen_presupuesto.costo_total_estimado), 1350000, 'costo total tras editar:')
+})
+await t('HU-39: un evento solo con servicios no genera alimentos, bebidas, mobiliario ni recursos de servicio en el balance', async () => {
+  const ev = await eventoOpcional('Solo opcionales', { servicios_adicionales: [OPC_DJ, OPC_MUSICA] })
+  const b = (await api(`/eventos/${ev.id}/balance`)).cuerpo
+  igual(b.recursos.map((r) => r.recurso_nombre).join(), 'Meseros,Cocineros', 'recursos (el personal sale de los asistentes):')
+  for (const c of b.categories) if (c.category_name !== 'STAFF') igual(c.items.length, 0, c.category_name + ':')
+  const oficial = JSON.stringify((await api(`/eventos/${ev.id}/logistics-balance`)).cuerpo)
+  cierto(!/DJ opcional|Música en vivo|"OTHER"/.test(oficial), 'el balance oficial menciona los servicios')
+})
+await t('HU-39: agregar un servicio a un evento con comida y mobiliario deja el balance exactamente igual, también el avance', async () => {
+  const alimento = (await api('/catalogo')).cuerpo.find((x) => x.clasificacion === 'alimento' && x.activo !== false)
+  const silla = (await api('/inventario')).cuerpo.find((x) => String(x.categoria_inventario).toLowerCase() === 'mobiliario')
+  const mueble = { tipo: 'mobiliario', producto_id: silla.id, cantidad: 50, descripcion: silla.nombre }
+  const ev = await eventoOpcional('Balance intacto', { productos: [{ producto_id: alimento.id, porcion_por_persona: 150 }], servicios_adicionales: [mueble] })
+  const antes = await fotoDelBalance(ev.id)
+  igual((await editarServicios(ev, [mueble, OPC_MUSICA])).estado, 200, 'agregar la música:')
+  igual(await fotoDelBalance(ev.id), antes, 'el balance cambió:')
+  igual(Number((await detalleDe(ev.id)).resumen_presupuesto.costo_servicios), 800000, 'la música debe sumar al costo:')
+})
+await t('HU-39 Pantalla: el balance no muestra los servicios y siguen en la pestaña «Servicios» del evento', async () => {
+  const ev = await eventoOpcional('Opcionales pantalla', { servicios_adicionales: [OPC_DJ] })
+  await abrirBalance(ev.id)
+  const region = page.getByRole('region', { name: 'Balance Logístico del Evento' }); await region.getByText('Meseros', { exact: true }).waitFor()
+  igual(await region.getByText('DJ opcional').count(), 0, 'el DJ sale en el balance:'); igual(await region.getByRole('button', { name: /^Servicios/ }).count(), 0, 'categoría «Servicios» en el balance:')
+  await page.goto(`${URL}/eventos?evento=${ev.id}`); await ventanaDetalle().waitFor(); await abrirPestanaDetalle('Servicios'); await ventanaDetalle().getByText(/DJ opcional/).first().waitFor()
 })
 
 // ============ M. Transversales ============

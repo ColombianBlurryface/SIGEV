@@ -17,15 +17,17 @@ const noEncontrado = (res) => res.status(404).json({ error: 'Evento no encontrad
 
 /**
  * Un evento está sin configurar cuando solo tiene lo que el sistema exige por sí mismo (meseros y cocineros), nadie ha marcado
- * nada a mano y no hay personal asignado.
+ * nada a mano, no hay personal asignado y tampoco servicios adicionales (que no entran al balance, pero sí son del evento).
  */
 const estaSinConfigurar = async (cliente, eventoId, filas) => {
   if (filas.some((f) => f.categoria !== 'personal' || f.estado_manual)) return false;
   const { rows } = await cliente.query(
-    `SELECT COUNT(*)::int AS total
-     FROM evento_personal ep
-     JOIN personal p ON p.id = ep.personal_id
-     WHERE ep.evento_id = $1 AND p.activo = true AND COALESCE(ep.estado, 'por_confirmar') <> 'no_puede'`,
+    `SELECT (
+       (SELECT COUNT(*) FROM evento_personal ep
+        JOIN personal p ON p.id = ep.personal_id
+        WHERE ep.evento_id = $1 AND p.activo = true AND COALESCE(ep.estado, 'por_confirmar') <> 'no_puede')
+       + (SELECT COUNT(*) FROM requerimientos_adicionales WHERE evento_id = $1 AND tipo <> 'mobiliario')
+     )::int AS total`,
     [eventoId]
   );
   return Number(rows[0]?.total || 0) === 0;

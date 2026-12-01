@@ -1,12 +1,12 @@
 /**
  * Tipos para el Balance Logístico (Épica 6 · HU-31 a HU-35, RF-39 a RF-44).
  *
- * Cada recurso del evento (personal, alimento, bebida, mobiliario, servicio)
+ * Cada recurso del evento (personal, alimento, bebida y mobiliario; los servicios adicionales no entran, HU-39)
  * se consolida en el balance con su cantidad requerida, cantidad disponible,
  * estado (disponible, por_comprar, por_conseguir, pendiente) y fecha límite.
  */
 
-export type CategoriaBalance = 'personal' | 'alimento' | 'bebida' | 'mobiliario' | 'servicio'
+export type CategoriaBalance = 'personal' | 'alimento' | 'bebida' | 'mobiliario'
 
 export type EstadoRecursoBalance = 'disponible' | 'por_comprar' | 'por_conseguir' | 'pendiente'
 

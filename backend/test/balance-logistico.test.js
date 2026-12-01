@@ -2,7 +2,7 @@
  * Pruebas unitarias y de integración para HU-31 ("Generar balance logístico").
  * Cubre:
  * - RF-39: Generación automática del balance logístico del evento.
- * - RF-40: Consolidación de los 5 pilares: personal, alimentos, bebidas, mobiliario y servicios adicionales.
+ * - RF-40: Consolidación de personal, alimentos, bebidas y mobiliario (los servicios adicionales no entran: HU-39 · RF-48).
  * - Cálculo de métricas: total, disponibles, por comprar, por conseguir, pendientes y porcentaje de completitud.
  * - Validación de entradas y manejo de errores en rutas y controlador.
  */
@@ -244,12 +244,8 @@ test('HU-31 / RF-40: calcularRecursosEvento consolida correctamente datos del cl
   assert.equal(mobiliario.cantidad_disponible, 6);
   assert.equal(mobiliario.estado, 'por_conseguir');
 
-  // Servicio adicional: Fotógrafo (4 horas) -> 'pendiente'
-  const servicio = recursos.find((r) => r.categoria === 'servicio');
-  assert.ok(servicio);
-  assert.equal(servicio.cantidad_requerida, 4);
-  assert.equal(servicio.unidad_medida, 'horas');
-  assert.equal(servicio.estado, 'pendiente');
+  // Servicio adicional (fotografía): no genera ningún recurso (HU-39 · RF-48)
+  assert.deepEqual(recursos.filter((r) => r.categoria === 'servicio' || r.recurso_nombre.includes('Fotógrafo')), []);
 });
 
 test('HU-31: controladores rechazan id de evento inválido', async () => {
