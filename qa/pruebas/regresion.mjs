@@ -2945,6 +2945,7 @@ await t('Pantalla: con la fecha de hoy y una hora pasada, avisa junto a la hora 
   await page.getByRole('button', { name: /^Siguiente/ }).click()
   await page.waitForSelector('text=Esa hora ya pasó')
   igual(await page.getByRole('tab', { name: /Alimentos/ }).count(), 0, 'avanzó al paso 2:')
+  await page.goto(`${URL}/eventos`) // se sale del registro sin guardar: las pruebas siguientes usan el menú
 })
 
 // ============ L. Catálogo ============
