@@ -255,10 +255,11 @@ export function DetalleEvento({ evento, onCerrar, onCambio }: { evento: EventoLi
   const [errorEstado, setErrorEstado] = useState<string | null>(null)
   const [exitoEstado, setExitoEstado] = useState<string | null>(null)
 
+  // El aviso de éxito no se borra aquí: al guardar, la lista se vuelve a cargar y el estado nuevo llega por esta vía, así que
+  // se perdería al instante. Se limpia al empezar otro cambio; cada evento abre su propia ventana (key={evento.id}).
   useEffect(() => {
     setEstadoLocal(evento.estado)
     setErrorEstado(null)
-    setExitoEstado(null)
   }, [evento.id, evento.estado])
 
   async function manejarCambioEstado(nuevo: EstadoEvento) {
