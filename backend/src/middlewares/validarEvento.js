@@ -18,8 +18,12 @@ const esObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const esEnteroPositivo = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 2147483647;
 const hayValor = (v) => v !== undefined && v !== null;
 const sumarAnios = (iso, anios) => `${Number(iso.slice(0, 4)) + anios}${iso.slice(4)}`;
+// La fecha («AAAA-MM-DD») y la hora («HH:MM») de este momento en Colombia, sin importar la zona horaria del servidor
+const hoyEnColombia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+const horaEnColombia = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' });
 
-const validarCreacionEvento = (req, res, next) => {
+/** Reglas comunes a registrar y editar un evento. */
+const validarDatosEvento = (req, res, next) => {
   if (!esObjeto(req.body)) return rechazar(res, 'El cuerpo de la petición debe ser un objeto JSON.');
   const {
     nombre_evento, fecha_evento, tipo_evento, duracion_horas, asistentes, observaciones_generales, hora_inicio,
@@ -48,7 +52,7 @@ const validarCreacionEvento = (req, res, next) => {
     return rechazar(res, 'La fecha del evento debe ser un día real con el formato AAAA-MM-DD.');
   }
   // La fecha debe ser hoy o posterior (RF-02, RN-14) y no pasar de 5 años adelante
-  const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }); // 'AAAA-MM-DD'
+  const hoy = hoyEnColombia();
   if (fecha_evento < hoy) {
     return rechazar(res, 'La fecha del evento debe ser el día actual o posterior.', 'Regla de negocio no cumplida (RN-14 / RF-02)');
   }
@@ -196,12 +200,28 @@ const validarCreacionEvento = (req, res, next) => {
   next();
 };
 
+/**
+ * Registrar: además de las reglas comunes, un evento para hoy no puede empezar a una hora que ya pasó (RN-14). Al editar no se
+ * exige, para que un evento de hoy que ya empezó se pueda seguir corrigiendo.
+ */
+const validarCreacionEvento = (req, res, next) => validarDatosEvento(req, res, () => {
+  const { fecha_evento, hora_inicio } = req.body;
+  if (hayValor(hora_inicio) && fecha_evento === hoyEnColombia() && hora_inicio < horaEnColombia()) {
+    return rechazar(
+      res,
+      'La hora de inicio ya pasó: para un evento de hoy elige una hora posterior a la actual.',
+      'Regla de negocio no cumplida (RN-14 / RF-02)'
+    );
+  }
+  return next();
+});
+
 const validarEdicionEvento = (req, res, next) => {
   const id = Number(req.params?.id);
   if (!Number.isInteger(id) || id < 1 || id > 2147483647) {
     return rechazar(res, 'El identificador del evento no es válido.');
   }
-  return validarCreacionEvento(req, res, next);
+  return validarDatosEvento(req, res, next);
 };
 
 module.exports = { validarCreacionEvento, validarEdicionEvento };

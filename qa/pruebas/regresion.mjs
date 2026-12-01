@@ -2928,6 +2928,25 @@ await t('HU-57 Pantalla: en un evento cancelado la lista de cocineros se sigue v
 })
 
 
+// ============ Corrección: no registrar eventos para hoy a una hora que ya pasó (RN-14) ============
+grupo = 'Cor. hora pasada de hoy (RN-14)'
+const ahoraEnColombia = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' })
+const hoyEnColombia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+const SIN_HORA_PASADA = 'no aplica: todavía no son las 8:00 a. m. en Colombia'
+await t('API: registrar para hoy a las 8:00 a. m. cuando esa hora ya pasó responde 400', async () => {
+  if (ahoraEnColombia() <= '08:00') return SIN_HORA_PASADA
+  const r = await eventoMeseros(100, { fecha_evento: hoyEnColombia(), hora_inicio: '08:00' })
+  igual(r.estado, 400, 'estado:'); cierto(/ya pasó/.test(r.cuerpo.detalle), r.cuerpo.detalle)
+})
+await t('Pantalla: con la fecha de hoy y una hora pasada, avisa junto a la hora y no pasa al paso 2', async () => {
+  if (ahoraEnColombia() <= '08:00') return SIN_HORA_PASADA
+  await nuevoEvento('Hora pasada' + sufijo, 100)
+  await page.fill('input[type=date]', hoyEnColombia()); await escribirHora('8:00', 'am')
+  await page.getByRole('button', { name: /^Siguiente/ }).click()
+  await page.waitForSelector('text=Esa hora ya pasó')
+  igual(await page.getByRole('tab', { name: /Alimentos/ }).count(), 0, 'avanzó al paso 2:')
+})
+
 // ============ L. Catálogo ============
 grupo = 'Catálogo'
 await t('«Catálogo» es una opción del menú y abre su pantalla', async () => {

@@ -99,7 +99,7 @@ export function NuevoEventoPage() {
   // Los errores del paso 1 solo se muestran después del primer intento de avanzar,
   // para no llenar de rojo el formulario mientras el usuario apenas empieza a escribir.
   const errores: ErroresEvento = intentoAvanzar
-    ? validarEvento(valores, eventosEnFecha)
+    ? validarEvento(valores, eventosEnFecha, true)
     : eventosEnFecha >= MAX_EVENTOS_POR_FECHA
       ? { fecha: `Ya no se puede registrar más. Esta fecha ya tiene el límite máximo de ${MAX_EVENTOS_POR_FECHA} eventos programados.` }
       : {}
@@ -132,7 +132,7 @@ export function NuevoEventoPage() {
 
   function avanzarDesdeDatos() {
     setIntentoAvanzar(true)
-    if (Object.keys(validarEvento(valores, eventosEnFecha)).length === 0) irAPaso(2)
+    if (Object.keys(validarEvento(valores, eventosEnFecha, true)).length === 0) irAPaso(2)
   }
 
   // Pasa al resumen solo si los servicios por hora caben en la duración del evento (RN-18)

@@ -295,6 +295,15 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 👀 Después de correr el SQL, el evento «QA-HU50 Evento editado» muestra $451.320 de costo total.
 - [ ] 👀 Probado primero en QA y después en producción.
 
+### Corrección · No registrar eventos para hoy a una hora que ya pasó (RN-14)
+
+> **Sin SQL.** Editar un evento de hoy que ya empezó sigue permitido.
+
+- [ ] 🤖👀 **Formulario:** con la fecha de hoy y una hora pasada sale «Esa hora ya pasó» junto a la hora y no avanza.
+- [ ] 🤖 **API:** `POST /api/eventos` para hoy con una hora pasada responde 400.
+- [ ] 👀 **Calendario:** hoy, tocar una hora pasada explica por qué no se puede crear; después de las 9:00 p. m. el día de hoy ya no ofrece crear.
+- [ ] 👀 Probado primero en QA y después en producción.
+
 ### Corrección HU-43 · Precio obligatorio en el catálogo (RF-50)
 
 > **Sin SQL.** Los productos que ya estaban sin precio siguen así hasta que alguien lo escriba: `SELECT nombre, clasificacion FROM catalogo_productos WHERE categoria_inventario IS NULL AND activo AND precio_unitario = 0 ORDER BY 2, 1;`

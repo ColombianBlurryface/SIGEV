@@ -4,6 +4,9 @@
  */
 export const HORA_VALIDA = /^([01]\d|2[0-3]):[0-5]\d$/
 
+/** La hora de este momento en formato de 24 horas («HH:MM»). */
+export const horaActual = () => new Date().toTimeString().slice(0, 5)
+
 /** Hora en que termina un evento («18:00» + 4 h → «22:00»), y si cae al día siguiente. null si la hora no es válida. */
 export function calcularFin(horaInicio: string, duracionHoras: number): { hora: string; diaSiguiente: boolean } | null {
   if (!HORA_VALIDA.test(horaInicio) || !Number.isFinite(duracionHoras) || duracionHoras <= 0) return null
@@ -38,6 +41,7 @@ export const HORA_INICIO_MAX = '21:00'
 export const HORA_INICIO_MIN_TXT = '8:00 a. m.'
 export const HORA_INICIO_MAX_TXT = '9:00 p. m.'
 export const MENSAJE_HORA_INICIO_PERMITIDA = `La hora de inicio debe estar entre las ${HORA_INICIO_MIN_TXT} y las ${HORA_INICIO_MAX_TXT}.`
+export const MENSAJE_HORA_PASADA = 'Esa hora ya pasó: para un evento de hoy elige una más tarde.'
 
 /**
  * Valida lo que se escribió en el campo de la hora de inicio. Devuelve la hora en formato de 24 horas si todo está bien,
