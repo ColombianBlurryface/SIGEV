@@ -1,7 +1,7 @@
 /**
  * Llamadas a la API de eventos: listar, ver el detalle y registrar.
  */
-import type { AsignacionPersonal, CambioEstadoAsignacion, ComprasCocteles, ComprasIngredientes, EstadoEvento, EstadoPersonaAsignada, CrearEventoResponse, EventStaffDeviationResponse, PersonalDisponible, EventoDetalle, EventoListado, NuevoEvento } from '@/types/evento'
+import type { AsignacionPersonal, CambioEstadoAsignacion, ComprasCocteles, ComprasIngredientes, EstadoEvento, EstadoPersonaAsignada, CrearEventoResponse, EventStaffDeviationResponse, PersonalDisponible, EventoDetalle, EventoListado, NuevoEvento, ResumenCalendarioEvento } from '@/types/evento'
 import type { RolPersonal } from '@/types/personal'
 import { apiRequest } from './api'
 
@@ -12,6 +12,11 @@ export const eventosService = {
 
   obtener(id: number) {
     return apiRequest<EventoDetalle>(`/eventos/${id}`)
+  },
+
+  // HU-37 (RF-46): tipo, asistentes y estado del balance logístico de un evento, para la ficha del calendario
+  resumen(id: number) {
+    return apiRequest<ResumenCalendarioEvento>(`/eventos/${id}/summary`)
   },
 
   // HU-47: ingredientes a comprar de unos platos y unos asistentes, antes de guardar el evento

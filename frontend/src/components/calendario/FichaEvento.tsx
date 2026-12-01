@@ -1,14 +1,17 @@
 /**
- * Ficha rápida de un evento del calendario (HU-36): lo esencial y el botón para abrir la ventana de detalle completa.
+ * Ficha de un evento del calendario: tipo, fecha, horario y asistentes (HU-36), el estado de su balance logístico (HU-37) y
+ * los accesos al balance y a la ventana de detalle.
  */
-import { CalendarDays, Clock, Tag, Users, X } from 'lucide-react'
+import { CalendarDays, Clock, Layers, Tag, Users, X } from 'lucide-react'
 import { BuffetBadge, EstadoBadge } from '@/components/eventos/EstadoBadge'
 import { Button } from '@/components/ui/button'
+import { useResumenEvento } from '@/hooks/useResumenEvento'
 import { fechaDe, fechaLarga, rangoHorario } from '@/lib/calendario'
 import { ESTADOS_EVENTO } from '@/lib/estadosEvento'
 import { capitalizar, formatearNumero } from '@/lib/formato'
 import { cn } from '@/lib/utils'
 import type { EventoListado } from '@/types/evento'
+import { BalanceFicha } from './BalanceFicha'
 import { Emergente, type Ancla } from './Emergente'
 
 interface FichaEventoProps {
@@ -16,9 +19,14 @@ interface FichaEventoProps {
   ancla: Ancla
   onCerrar: () => void
   onVerDetalle: () => void
+  /** Abre la ventana del balance logístico; `soloFaltantes` la abre filtrada en lo que falta */
+  onVerBalance: (soloFaltantes: boolean) => void
 }
 
-export function FichaEvento({ evento, ancla, onCerrar, onVerDetalle }: FichaEventoProps) {
+export function FichaEvento({ evento, ancla, onCerrar, onVerDetalle, onVerBalance }: FichaEventoProps) {
+  const { resumen, cargando, error, recargar } = useResumenEvento(evento.id)
+  const cancelado = evento.estado === 'cancelado'
+
   return (
     <Emergente ancla={ancla} etiqueta={`Ficha de ${evento.nombre_evento}`} onCerrar={onCerrar}>
       <div aria-hidden="true" className={cn('h-1.5', ESTADOS_EVENTO[evento.estado]?.punto)} />
@@ -60,9 +68,25 @@ export function FichaEvento({ evento, ancla, onCerrar, onVerDetalle }: FichaEven
           </li>
         </ul>
 
-        <Button onClick={onVerDetalle} className="w-full">
-          Ver detalle
-        </Button>
+        <BalanceFicha resumen={resumen} cargando={cargando} error={error} onReintentar={recargar} />
+
+        <div className="flex gap-2">
+          <Button onClick={onVerDetalle} className="flex-1 px-3">
+            Ver detalle
+          </Button>
+          {/* En un evento cancelado el balance no aplica */}
+          {!cancelado && (
+            <Button
+              variant="secondary"
+              className="flex-1 px-3"
+              disabled={cargando}
+              onClick={() => onVerBalance(resumen?.logistics_status === 'PENDING_RESOURCES')}
+            >
+              <Layers aria-hidden="true" />
+              Ver balance
+            </Button>
+          )}
+        </div>
       </div>
     </Emergente>
   )

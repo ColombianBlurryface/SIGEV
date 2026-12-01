@@ -284,6 +284,20 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 👀 **Aspecto:** revisar en modo claro y oscuro, y en el celular (mes con puntos y la lista del día debajo).
 - [ ] 👀 Probado primero en QA y después en producción.
 
+### HU-37 · Información del evento desde el calendario (RF-46)
+
+> **Sin SQL.** Necesita la HU-36 (calendario).
+
+- [ ] 🤖👀 **Ficha:** en **Calendario**, al tocar un evento salen su tipo, sus asistentes y el estado de su balance logístico.
+- [ ] 🤖👀 **Con faltantes:** dice «Faltan N de M recursos» con la barra de avance, y el número coincide con la ventana del balance.
+- [ ] 🤖👀 **Completo:** con todos los recursos disponibles dice «Todo cubierto» (100 %).
+- [ ] 🤖👀 **Sin configurar:** un evento sin alimentos, bebidas, mobiliario, servicios ni personal asignado lo dice.
+- [ ] 🤖👀 **Cancelado:** dice «No aplica» y no ofrece «Ver balance».
+- [ ] 🤖👀 **Accesos:** «Ver balance» abre el balance (si faltan recursos, filtrado en «Solo faltantes») y «Ver detalle» abre la ventana del evento.
+- [ ] 🤖 **API:** `GET /api/eventos/:id/summary` responde tipo, asistentes y `logistics_status`; un evento inexistente o un id incorrecto da 404 y sin sesión 401.
+- [ ] 👀 En el celular la ficha sube desde abajo y se lee completa, en modo claro y oscuro.
+- [ ] 👀 Probado primero en QA y después en producción.
+
 ### Corrección HU-20 / HU-15 · Costo de los alimentos en gramos
 
 > **SQL de datos** ([`docs/sql-hu-20-costo-gramos.sql`](../docs/sql-hu-20-costo-gramos.sql)): va **después** de desplegar el código y arregla los costos ya guardados.

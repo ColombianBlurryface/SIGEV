@@ -15,6 +15,7 @@ const {
   listarChecklistCocineros
 } = require('../controllers/asignacionPersonalController');
 const { obtenerDesviacionesPersonal } = require('../controllers/desviacionesPersonalController');
+const { obtenerResumenEvento } = require('../controllers/resumenEventoController');
 const { obtenerBalanceEvento, sincronizarBalanceEvento, cambiarEstadoRecursoBalance, establecerFechaLimiteRecurso } = require('../controllers/balanceController');
 
 const router = Router();
@@ -68,6 +69,9 @@ router.patch('/:eventId/logistics-balance/items/:itemId/status', cambiarEstadoRe
 // Fecha límite para conseguir un recurso del balance (HU-33 · RF-42). Con deadline_date: null se quita.
 router.put('/:id/balance/recursos/:recursoId/fecha-limite', establecerFechaLimiteRecurso);
 router.put('/:eventId/logistics-balance/items/:itemId/deadline', establecerFechaLimiteRecurso);
+
+// Resumen para la ficha del calendario: tipo, asistentes y estado del balance logístico (HU-37 · RF-46)
+router.get('/:id/summary', obtenerResumenEvento);
 
 // GET /api/eventos/:id -> detalle de un evento con sus requerimientos calculados
 router.get('/:id', obtenerDetalleEvento);
