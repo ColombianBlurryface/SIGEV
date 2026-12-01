@@ -5,7 +5,9 @@
  */
 import { ESTADOS_EVENTO } from './estadosEvento'
 import { capitalizar, hoyIso } from './formato'
-import { calcularFin, de24Horas, ETIQUETA_PERIODO, HORA_INICIO_MAX, HORA_INICIO_MIN, HORA_VALIDA } from './horario'
+import {
+  calcularFin, de24Horas, ETIQUETA_PERIODO, HORA_INICIO_MAX, HORA_INICIO_MAX_TXT, HORA_INICIO_MIN, HORA_VALIDA, horaActual,
+} from './horario'
 import { fechaMaxima, MAX_EVENTOS_POR_FECHA } from './reglasEvento'
 import type { EventoListado } from '@/types/evento'
 
@@ -184,8 +186,14 @@ export function motivoSinCupo(fecha: string, activos: number) {
   if (fecha < hoyIso()) return 'Esa fecha ya pasó: no se registran eventos en el pasado.'
   if (fecha > fechaMaxima()) return 'Solo se registran eventos hasta 5 años adelante.'
   if (diaLleno(activos)) return `Día lleno: ya tiene ${MAX_EVENTOS_POR_FECHA} eventos activos.`
+  if (fecha === hoyIso() && horaActual() > HORA_INICIO_MAX) {
+    return `Hoy ya no quedan horas para empezar un evento: se registran hasta las ${HORA_INICIO_MAX_TXT}`
+  }
   return null
 }
+
+/** Solo puede pasar con la fecha de hoy: la hora elegida ya quedó atrás. */
+export const horaYaPaso = (fecha: string, hora: string) => fecha === hoyIso() && hora < horaActual()
 
 /**
  * Reparte en columnas los eventos de un día que se cruzan en el horario, para que en Semana y Día se vean lado a lado.

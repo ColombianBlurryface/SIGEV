@@ -10,7 +10,7 @@ import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
 import {
   describirEvento, diaCorto, diaLleno, enlaceNuevoEvento, fechaLarga, hora12, horaBreve, horaPermitida, minutoDeInicio, minutoFin, motivoSinCupo, numeroDeDia,
-  rangoHorario, repartirEnColumnas,
+  horaYaPaso, rangoHorario, repartirEnColumnas,
 } from '@/lib/calendario'
 import { ESTADOS_EVENTO } from '@/lib/estadosEvento'
 import { capitalizar, formatearNumero, hoyIso } from '@/lib/formato'
@@ -142,7 +142,8 @@ export function VistaHoras({ fechas, porFecha, activos, resaltado, onAbrirEvento
             {fechas.map((fecha) => {
               const cantidad = activos.get(fecha) ?? 0
               const libre = motivoSinCupo(fecha, cantidad) === null
-              const guia = libre && bajoCursor?.fecha === fecha ? horaPermitida(bajoCursor.minuto) : null
+              const bajo = libre && bajoCursor?.fecha === fecha ? horaPermitida(bajoCursor.minuto) : null
+              const guia = bajo && !horaYaPaso(fecha, bajo) ? bajo : null
               return (
                 <div
                   key={fecha}

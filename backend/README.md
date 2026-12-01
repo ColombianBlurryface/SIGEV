@@ -378,6 +378,8 @@ Las reglas están en [`src/config/reglasRegistroPersonal.js`](src/config/reglasR
 
 **Hora de inicio del evento.** `POST /api/eventos` acepta `hora_inicio` (`"18:00"`, formato `HH:MM` de `00:00` a `23:59`; cualquier otra cosa da `400`). Es **opcional en la API** (los eventos anteriores no la tienen) pero el registro en pantalla la exige. En pantalla se escribe en **formato de 12 horas** (HU-52: «7:30» y a. m./p. m.; 12:00 p. m. es mediodía y 12:00 a. m. es medianoche) y el frontend la convierte a `HH:MM` de 24 horas antes de enviarla: la API y la base de datos no cambian. Se devuelve en la lista y el detalle como `"hora_inicio": "18:00"` (o `null`). Sin ella no se puede saber si dos eventos se cruzan.
 
+Al **registrar** un evento para hoy, la hora de inicio no puede haber pasado (hora de Colombia); responde `400` (RN-14). Al editar no se exige.
+
 Necesita una columna y una tabla nuevas (solo agregan): `docs/sql-hu-28-asignacion-meseros.sql`. Las reglas están en [`src/config/reglasAsignacionPersonal.js`](src/config/reglasAsignacionPersonal.js) y se prueban con `npm test`.
 
 **No hay `PUT` ni `PATCH`** (sobre `/api/personal/:id`). Los datos de un mesero no se modifican (decisión de negocio): cualquier otro método sobre `/api/personal/:id` (`PUT`, `PATCH`, `POST`, `GET`) responde `405 Method Not Allowed` con la cabecera `Allow: DELETE`. Si hubo un error al registrarlo, se elimina y se registra de nuevo. No necesita SQL propio: reutiliza la tabla `personal` de la HU-26.

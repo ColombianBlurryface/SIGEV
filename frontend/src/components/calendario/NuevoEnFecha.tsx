@@ -5,8 +5,9 @@
 import { Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button-variants'
-import { enlaceNuevoEvento, fechaLarga, hora12, motivoSinCupo, type VistaCalendario } from '@/lib/calendario'
+import { enlaceNuevoEvento, fechaLarga, hora12, horaYaPaso, motivoSinCupo, type VistaCalendario } from '@/lib/calendario'
 import { capitalizar } from '@/lib/formato'
+import { MENSAJE_HORA_PASADA } from '@/lib/horario'
 import { MAX_EVENTOS_POR_FECHA } from '@/lib/reglasEvento'
 import { Emergente, type Ancla } from './Emergente'
 
@@ -20,7 +21,7 @@ interface NuevoEnFechaProps {
 }
 
 export function NuevoEnFecha({ vista, fecha, hora, activos, ancla, onCerrar }: NuevoEnFechaProps) {
-  const motivo = motivoSinCupo(fecha, activos)
+  const motivo = motivoSinCupo(fecha, activos) ?? (hora && horaYaPaso(fecha, hora) ? MENSAJE_HORA_PASADA : null)
   const libres = MAX_EVENTOS_POR_FECHA - activos
 
   return (
