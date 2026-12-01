@@ -293,6 +293,17 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 👀 Los productos activos que quedaron sin precio (la consulta de arriba; en QA, «QA-Producto sin precio») reciben su precio o se desactivan. Desactivar y activar no pide precio.
 - [ ] 👀 Probado primero en QA y después en producción.
 
+### DEF-03 · Conservar lo escrito en el formulario de servicios (HU-05, RF-06)
+
+> **Sin SQL.**
+
+- [ ] 🤖👀 **Otro apartado:** llenar el formulario de servicios sin agregarlo, ir a otro apartado y volver: los datos siguen. Igual en Alimentos, Bebidas y Mobiliario.
+- [ ] 🤖👀 **Otro paso:** ir al paso 1 o al paso 3 y volver: lo escrito sigue y se abre el mismo apartado.
+- [ ] 🤖👀 **Agregar:** al pulsar «Agregar», el servicio entra a la lista y el formulario se limpia.
+- [ ] 🤖 **No se guarda:** un servicio escrito pero no agregado no queda en el evento guardado.
+- [ ] 🤖👀 **Al editar (HU-50):** funciona igual.
+- [ ] 👀 Probado primero en QA y después en producción.
+
 ### HU-28 · Asignar meseros a un evento (RF-35)
 
 > Requiere la tabla `evento_personal` (SQL en `docs/sql-hu-28-asignacion-meseros.sql` para QA y producción).
