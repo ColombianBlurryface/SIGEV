@@ -273,7 +273,7 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 
 ### HU-36 · Consultar eventos en calendario (RF-45)
 
-> **Sin SQL.** El calendario usa la lista de eventos que ya existe; el endpoint propio del ticket queda para la siguiente entrega.
+> **Sin SQL.**
 
 - [ ] 🤖👀 **Menú y fecha:** «Calendario» en el menú; cada evento registrado aparece en su fecha, en las vistas de Mes, Semana, Día y Agenda.
 - [ ] 🤖👀 **Ficha:** al tocar un evento salen su horario, tipo y asistentes; «Ver detalle» abre la ventana del evento y al cerrarla se sigue en el calendario.
@@ -282,6 +282,9 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 🤖👀 **Crear desde el calendario:** tocar un espacio libre ofrece «Nuevo evento» con la fecha (y la hora en Semana y Día) puestas; al guardar o cancelar se vuelve al calendario.
 - [ ] 👀 **Buscador y resumen:** el buscador salta a la fecha del evento y lo resalta; las tarjetas muestran eventos, asistentes y días llenos del mes.
 - [ ] 👀 **Aspecto:** revisar en modo claro y oscuro, y en el celular (mes con puntos y la lista del día debajo).
+- [ ] 🤖 **API:** `GET /api/v1/events/calendar?start_date=AAAA-MM-DD&end_date=AAAA-MM-DD` devuelve solo los eventos del rango (`id`, `title`, `start`, `end`, `status`, `event_type`, `guest_count`, `duration_hours`, `all_day`), con la hora de Colombia (`-05:00`); un rango sin eventos da `[]`.
+- [ ] 🤖 **API, errores:** sin fechas, con fechas que no existen o con la inicial después de la final responde 400; sin sesión, 401.
+- [ ] 🤖 **Carga:** el calendario pide solo las fechas del mes que se ve; la lista completa, solo al buscar o ver un detalle.
 - [ ] 👀 Probado primero en QA y después en producción.
 
 ### HU-37 · Información del evento desde el calendario (RF-46)

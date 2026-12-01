@@ -1,13 +1,18 @@
 /**
  * Llamadas a la API de eventos: listar, ver el detalle y registrar.
  */
-import type { AsignacionPersonal, CambioEstadoAsignacion, ComprasCocteles, ComprasIngredientes, EstadoEvento, EstadoPersonaAsignada, CrearEventoResponse, EventStaffDeviationResponse, PersonalDisponible, EventoDetalle, EventoListado, NuevoEvento, ResumenCalendarioEvento } from '@/types/evento'
+import type { AsignacionPersonal, EventoDeCalendarioApi, CambioEstadoAsignacion, ComprasCocteles, ComprasIngredientes, EstadoEvento, EstadoPersonaAsignada, CrearEventoResponse, EventStaffDeviationResponse, PersonalDisponible, EventoDetalle, EventoListado, NuevoEvento, ResumenCalendarioEvento } from '@/types/evento'
 import type { RolPersonal } from '@/types/personal'
 import { apiRequest } from './api'
 
 export const eventosService = {
   listar() {
     return apiRequest<EventoListado[]>('/eventos')
+  },
+
+  // HU-36 (RF-45): los eventos de un rango de fechas, con solo los datos para pintarlos en el calendario
+  calendario(desde: string, hasta: string) {
+    return apiRequest<EventoDeCalendarioApi[]>(`/eventos/calendar?start_date=${desde}&end_date=${hasta}`)
   },
 
   obtener(id: number) {

@@ -9,11 +9,19 @@ import { Input } from '@/components/ui/input'
 import { compararEventos, fechaDe } from '@/lib/calendario'
 import { formatearFecha, normalizar } from '@/lib/formato'
 import { cn } from '@/lib/utils'
-import type { EventoListado } from '@/types/evento'
+import type { EventoCalendario } from '@/types/evento'
 
 const MAXIMO = 6
 
-export function BuscadorEventos({ eventos, onElegir }: { eventos: EventoListado[]; onElegir: (evento: EventoListado) => void }) {
+interface BuscadorEventosProps {
+  eventos: EventoCalendario[]
+  cargando: boolean
+  /** Se llama al entrar al campo: la lista completa de eventos se pide solo cuando se va a buscar */
+  onActivar: () => void
+  onElegir: (evento: EventoCalendario) => void
+}
+
+export function BuscadorEventos({ eventos, cargando, onActivar, onElegir }: BuscadorEventosProps) {
   const idLista = useId()
   const [texto, setTexto] = useState('')
   const [abierto, setAbierto] = useState(false)
@@ -26,7 +34,7 @@ export function BuscadorEventos({ eventos, onElegir }: { eventos: EventoListado[
   const resultados = encontrados.slice(0, MAXIMO)
   const visible = abierto && termino !== ''
 
-  function elegir(evento: EventoListado) {
+  function elegir(evento: EventoCalendario) {
     setAbierto(false)
     setTexto(evento.nombre_evento)
     onElegir(evento)
@@ -66,7 +74,10 @@ export function BuscadorEventos({ eventos, onElegir }: { eventos: EventoListado[
           setActivo(0)
           setAbierto(true)
         }}
-        onFocus={() => setAbierto(true)}
+        onFocus={() => {
+          onActivar()
+          setAbierto(true)
+        }}
         onBlur={() => setAbierto(false)}
         onKeyDown={alPresionar}
         placeholder="Buscar un evento por nombre"
@@ -79,7 +90,9 @@ export function BuscadorEventos({ eventos, onElegir }: { eventos: EventoListado[
           aria-label="Eventos encontrados"
           className="absolute inset-x-0 top-full z-20 mt-1.5 overflow-hidden rounded-[12px] border border-border bg-card shadow-xl motion-safe:animate-aparecer"
         >
-          {resultados.length === 0 && <li className="px-4 py-3 text-sm text-subtle">No hay eventos con ese nombre.</li>}
+          {resultados.length === 0 && (
+            <li className="px-4 py-3 text-sm text-subtle">{cargando ? 'Buscando…' : 'No hay eventos con ese nombre.'}</li>
+          )}
           {resultados.map((evento, i) => (
             <li
               key={evento.id}

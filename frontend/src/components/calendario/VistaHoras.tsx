@@ -15,7 +15,7 @@ import {
 import { ESTADOS_EVENTO } from '@/lib/estadosEvento'
 import { capitalizar, formatearNumero, hoyIso } from '@/lib/formato'
 import { cn } from '@/lib/utils'
-import type { EventoListado } from '@/types/evento'
+import type { EventoCalendario } from '@/types/evento'
 import type { Ancla } from './Emergente'
 import { EtiquetaEvento, EtiquetaLleno, type AbrirEvento } from './FilaEvento'
 
@@ -24,7 +24,7 @@ const PASO = 30 // minutos: precisión al tocar un espacio libre
 
 interface VistaHorasProps {
   fechas: string[]
-  porFecha: Map<string, EventoListado[]>
+  porFecha: Map<string, EventoCalendario[]>
   activos: Map<string, number>
   resaltado: number | null
   onAbrirEvento: AbrirEvento
@@ -232,7 +232,7 @@ function ResumenDelDia({ fecha, activos }: { fecha: string; activos: number }) {
 }
 
 interface BloqueProps {
-  evento: EventoListado
+  evento: EventoCalendario
   amplio: boolean
   estrecho: boolean
   resaltado: boolean

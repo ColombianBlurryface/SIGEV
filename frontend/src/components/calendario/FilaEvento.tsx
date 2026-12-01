@@ -8,13 +8,13 @@ import { describirEvento, horaBreve, rangoHorario } from '@/lib/calendario'
 import { ESTADOS_EVENTO } from '@/lib/estadosEvento'
 import { capitalizar, formatearNumero } from '@/lib/formato'
 import { cn } from '@/lib/utils'
-import type { EventoListado } from '@/types/evento'
+import type { EventoCalendario } from '@/types/evento'
 import type { Ancla } from './Emergente'
 
-export type AbrirEvento = (evento: EventoListado, ancla: Ancla) => void
+export type AbrirEvento = (evento: EventoCalendario, ancla: Ancla) => void
 
 interface PiezaProps {
-  evento: EventoListado
+  evento: EventoCalendario
   resaltado: boolean
   onAbrir: AbrirEvento
 }

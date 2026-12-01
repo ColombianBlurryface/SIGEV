@@ -23,14 +23,15 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useCalendario } from '@/hooks/useCalendario'
 import { useEventos } from '@/hooks/useEventos'
 import {
-  agruparPorFecha, contarActivos, diasDeSemana, enlaceNuevoEvento, estaEnPeriodo, fechaDe, moverPeriodo, tituloDePeriodo, VISTAS,
-  type RegresoAlCalendario, type VistaCalendario,
+  agruparPorFecha, contarActivos, diasDeSemana, enlaceNuevoEvento, estaEnPeriodo, fechaDe, moverPeriodo, rangoDelMes,
+  tituloDePeriodo, VISTAS, type RegresoAlCalendario, type VistaCalendario,
 } from '@/lib/calendario'
 import { hoyIso } from '@/lib/formato'
 import { cn } from '@/lib/utils'
-import type { EventoListado } from '@/types/evento'
+import type { EventoCalendario } from '@/types/evento'
 
 /** Lo que está abierto encima del calendario: la ficha de un evento o la oferta de crear uno */
 type Ventanita =
@@ -42,15 +43,25 @@ const NOMBRE_PERIODO: Record<VistaCalendario, string> = { mes: 'Mes', semana: 'S
 export function CalendarioPage() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { eventos, cargando, error, recargar } = useEventos()
   // Si se vuelve de «Nuevo evento», se abre la misma vista en la fecha del evento. Se lee una sola vez...
   const [regreso] = useState(() => location.state as RegresoAlCalendario | null)
   const [vista, setVista] = useState<VistaCalendario>(regreso?.vista ?? 'mes')
   const [foco, setFoco] = useState(() => regreso?.fecha ?? hoyIso()) // día de referencia: define el mes, la semana o el día que se ve
+  // Del servidor se piden solo las fechas del mes que se está viendo (HU-36 · RF-45)
+  const { desde, hasta } = rangoDelMes(foco)
+  const { eventos, cargando, primeraCarga, error: errorCalendario, recargar: recargarCalendario } = useCalendario(desde, hasta)
   const [estado, setEstado] = useState<FiltroEstado>('todos')
   const [verCancelados, setVerCancelados] = useState(false)
   const [emergente, setEmergente] = useState<Ventanita | null>(null)
   const [idDetalle, setIdDetalle] = useState<number | null>(null)
+  // La lista completa solo hace falta para buscar en cualquier fecha y para la ventana de detalle: se pide cuando se usan
+  const [necesitaLista, setNecesitaLista] = useState(false)
+  const lista = useEventos(necesitaLista)
+  const error = errorCalendario ?? lista.error
+  const recargar = () => {
+    recargarCalendario()
+    if (necesitaLista) lista.recargar()
+  }
   const [balance, setBalance] = useState<{ id: number; soloFaltantes: boolean } | null>(null)
   const cerrarBalance = useCallback(() => setBalance(null), [])
   const [resaltado, setResaltado] = useState<number | null>(regreso?.eventoId ?? null)
@@ -71,7 +82,7 @@ export function CalendarioPage() {
   const delPeriodo = eventos.filter((e) => estaEnPeriodo(fechaDe(e), foco, vista))
 
   const eventoDeFicha = emergente?.tipo === 'ficha' ? eventos.find((e) => e.id === emergente.id) : undefined
-  const eventoDeDetalle = eventos.find((e) => e.id === idDetalle)
+  const eventoDeDetalle = lista.eventos.find((e) => e.id === idDetalle)
 
   // El evento recién guardado o encontrado con el buscador se resalta unos segundos y se trae a la vista
   useEffect(() => {
@@ -83,14 +94,14 @@ export function CalendarioPage() {
   }, [resaltado, cargando])
 
   const cerrarEmergente = useCallback(() => setEmergente(null), [])
-  const abrirEvento = (evento: EventoListado, ancla: Ancla) => setEmergente({ tipo: 'ficha', id: evento.id, ancla })
+  const abrirEvento = (evento: EventoCalendario, ancla: Ancla) => setEmergente({ tipo: 'ficha', id: evento.id, ancla })
   const tocarLibre = (fecha: string, hora: string | null, ancla: Ancla) => setEmergente({ tipo: 'nuevo', fecha, hora, ancla })
   const verDia = (fecha: string) => {
     setFoco(fecha)
     setVista('dia')
   }
 
-  function irAEvento(evento: EventoListado) {
+  function irAEvento(evento: EventoCalendario) {
     // Si los filtros lo estaban ocultando, se ajustan para que se vea
     if (evento.estado === 'cancelado') setVerCancelados(true)
     if (estado !== 'todos' && estado !== evento.estado) setEstado('todos')
@@ -104,7 +115,6 @@ export function CalendarioPage() {
   }
 
   const comunes = { porFecha, activos, resaltado, onAbrirEvento: abrirEvento, onVerDia: verDia }
-  const primeraCarga = cargando && eventos.length === 0
 
   return (
     <div className="flex flex-col gap-5">
@@ -115,7 +125,12 @@ export function CalendarioPage() {
           <p className="text-[15px] text-subtle max-sm:hidden">Tus eventos según su fecha</p>
         </div>
         <div className="max-sm:order-last max-sm:w-full sm:w-80">
-          <BuscadorEventos eventos={eventos} onElegir={irAEvento} />
+          <BuscadorEventos
+            eventos={lista.eventos}
+            cargando={lista.cargando}
+            onActivar={() => setNecesitaLista(true)}
+            onElegir={irAEvento}
+          />
         </div>
         <Link to={enlaceNuevoEvento(vista)} className={buttonVariants()}>
           <Plus aria-hidden="true" />
@@ -210,7 +225,8 @@ export function CalendarioPage() {
           {/* La clave hace que cada cambio de vista o de periodo entre con una transición suave */}
           <div
             key={`${vista}-${vista === 'dia' ? foco : vista === 'semana' ? diasDeSemana(foco)[0] : foco.slice(0, 7)}`}
-            className="min-w-0 motion-safe:animate-aparecer"
+            aria-busy={cargando}
+            className={cn('min-w-0 transition-opacity motion-safe:animate-aparecer', cargando && 'opacity-60')}
           >
             {vista === 'mes' && <VistaMes {...comunes} foco={foco} onTocarLibre={tocarLibre} onElegirDia={setFoco} />}
             {vista === 'semana' && <VistaHoras {...comunes} fechas={diasDeSemana(foco)} onTocarLibre={tocarLibre} />}
@@ -227,6 +243,7 @@ export function CalendarioPage() {
           ancla={emergente.ancla}
           onCerrar={cerrarEmergente}
           onVerDetalle={() => {
+            setNecesitaLista(true)
             setIdDetalle(eventoDeFicha.id)
             setEmergente(null)
           }}

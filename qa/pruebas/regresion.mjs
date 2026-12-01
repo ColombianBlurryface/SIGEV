@@ -3161,6 +3161,48 @@ await t('HU-36: desde un espacio libre se registra con la fecha y la hora puesta
   await page.getByRole('button', { name: 'Sí, salir' }).click(); await page.waitForURL('**/calendario'); await enPantalla(nuevo.id).waitFor()
 })
 
+const calendarioDe = (desde, hasta) => api(`/eventos/calendar?start_date=${desde}&end_date=${hasta}`)
+await t('HU-36 API: devuelve solo los eventos del rango, con inicio y fin con el desfase de Colombia, estado, tipo y asistentes', async () => {
+  const dentro = await eventoCal('Rango dentro', { hora_inicio: '16:00', duracion_horas: 5 }); const fuera = await eventoCal('Rango fuera')
+  const r = await calendarioDe(dentro.fecha, dentro.fecha); igual(r.estado, 200, 'estado:'); cierto(Array.isArray(r.cuerpo), 'no es un arreglo')
+  const e = r.cuerpo.find((x) => x.id === String(dentro.id)); cierto(e, 'falta el evento del rango'); cierto(!r.cuerpo.some((x) => x.id === String(fuera.id)), 'trae uno de fuera del rango')
+  igual(e.title, dentro.nombre_evento); igual(e.start, `${dentro.fecha}T16:00:00-05:00`); igual(e.end, `${dentro.fecha}T21:00:00-05:00`)
+  igual(e.status, 'planificacion'); igual(e.event_type, 'Corporativo'); igual(e.guest_count, 100); igual(e.all_day, false)
+  igual(Object.keys(e).sort().join(), 'all_day,duration_hours,end,event_type,guest_count,id,start,status,title', 'campos:')
+  igual((await api(`/v1/events/calendar?start_date=${dentro.fecha}&end_date=${dentro.fecha}`)).estado, 200, 'ruta /api/v1/events:')
+})
+await t('HU-36 API: un evento que pasa de la medianoche entra también el día siguiente, el que termina justo a las 12 no, y sin hora va solo con la fecha', async () => {
+  const cruza = await eventoCal('Rango cruza', { hora_inicio: '21:00', duracion_horas: 5 }); const justo = await eventoCal('Rango justo', { hora_inicio: '21:00', duracion_horas: 3 })
+  const trae = async (fecha, id) => (await calendarioDe(fecha, fecha)).cuerpo.find((x) => x.id === String(id))
+  const siguiente = diaDe(cruza.fecha, 1); const c = await trae(siguiente, cruza.id); cierto(c, 'no trae el que pasa de la medianoche'); igual(c.end, `${siguiente}T02:00:00-05:00`)
+  cierto(!(await trae(diaDe(justo.fecha, 1), justo.id)), 'trae el que terminó a las 12:00 a. m.')
+  const sinHora = await eventoCal('Rango sin hora', { hora_inicio: undefined }); const s = await trae(sinHora.fecha, sinHora.id)
+  igual(s.start, sinHora.fecha); igual(s.end, null); igual(s.all_day, true)
+})
+await t('HU-36 API: un rango sin eventos devuelve []; sin fechas, con fechas inválidas o invertidas 400; sin sesión 401', async () => {
+  const vacio = await calendarioDe('2040-01-01', '2040-01-31'); igual(vacio.estado, 200); igual(JSON.stringify(vacio.cuerpo), '[]')
+  for (const q of ['', '?start_date=2026-10-01', '?end_date=2026-10-31', '?start_date=2026-02-30&end_date=2026-03-31', '?start_date=hoy&end_date=2026-10-31']) {
+    igual((await api(`/eventos/calendar${q}`)).estado, 400, q || 'sin fechas')
+  }
+  const alReves = await calendarioDe('2026-10-31', '2026-10-01'); igual(alReves.estado, 400); cierto(/rango de fechas es inválido/.test(alReves.cuerpo.detalle), alReves.cuerpo.detalle)
+  igual((await fetch(`${API}/eventos/calendar?start_date=2026-10-01&end_date=2026-10-31`)).status, 401, 'sin sesión:')
+})
+await t('HU-36 Pantalla: pide al servidor solo las fechas del mes que se ve; la lista completa, solo al buscar', async () => {
+  const pedidos = []; const anotar = (r) => { if (r.method() === 'GET' && r.url().startsWith(`${API}/eventos`)) pedidos.push(r.url().slice(API.length)) }
+  const delCalendario = (r) => r.request().method() === 'GET' && r.url().startsWith(`${API}/eventos/calendar?`)
+  await page.goto(`${URL}/inventario`) // se parte de otra pantalla para que sus peticiones no cuenten
+  page.on('request', anotar)
+  try {
+    await Promise.all([page.waitForResponse(delCalendario), page.goto(`${URL}/calendario`)])
+    await page.getByRole('group', { name: 'Vista del calendario' }).waitFor()
+    cierto(!pedidos.includes('/eventos'), 'pidió la lista completa al entrar: ' + pedidos.join(' '))
+    const primero = pedidos.at(-1)
+    await Promise.all([page.waitForResponse(delCalendario), page.getByRole('button', { name: 'Mes siguiente' }).click()])
+    cierto(pedidos.at(-1) !== primero && /start_date=\d{4}-\d{2}-\d{2}&end_date=\d{4}-\d{2}-\d{2}$/.test(pedidos.at(-1)), 'no pidió el mes nuevo: ' + pedidos.at(-1))
+    await Promise.all([page.waitForResponse((r) => r.request().method() === 'GET' && r.url() === `${API}/eventos`), page.getByRole('combobox', { name: 'Buscar evento en el calendario' }).focus()])
+  } finally { page.off('request', anotar) }
+})
+
 // ============ Corrección HU-20 / HU-15: el costo de un alimento en gramos se calcula con el precio por kilo ============
 grupo = 'HU-20 Costo de alimentos en gramos'
 const platoPorKilo = async (nombre, precio) => (await api('/catalogo', { method: 'POST', body: { nombre: nombre + sufijo, clasificacion: 'alimento', tipo_calculo: 'porcion_persona', porcion_por_persona: 100, precio_unitario: precio } })).cuerpo

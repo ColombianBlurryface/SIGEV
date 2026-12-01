@@ -16,6 +16,7 @@ const {
 } = require('../controllers/asignacionPersonalController');
 const { obtenerDesviacionesPersonal } = require('../controllers/desviacionesPersonalController');
 const { obtenerResumenEvento } = require('../controllers/resumenEventoController');
+const { obtenerCalendario } = require('../controllers/calendarioController');
 const { obtenerBalanceEvento, sincronizarBalanceEvento, cambiarEstadoRecursoBalance, establecerFechaLimiteRecurso } = require('../controllers/balanceController');
 
 const router = Router();
@@ -31,6 +32,9 @@ router.post('/calcular-compras-cocteles', calcularComprasCoctelesPrevio);
 
 // GET /api/eventos -> lista todos los eventos ordenados por fecha
 router.get('/', listarEventos);
+
+// Eventos de un rango de fechas con solo los datos para pintarlos en el calendario (HU-36 · RF-45). Va antes de /:id
+router.get('/calendar', obtenerCalendario);
 
 // Meseros asignados a un evento (HU-28 · RF-35). PUT y POST hacen lo mismo: sincronizar la lista completa.
 router.get('/:id/meseros', listarMeserosDelEvento);

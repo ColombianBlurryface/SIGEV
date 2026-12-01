@@ -309,3 +309,23 @@ export interface ResumenCalendarioEvento {
   missing_resources: number | null
   completion_percentage: number | null
 }
+
+/** Un evento tal como lo entrega GET /api/eventos/calendar (HU-36 · RF-45): solo lo necesario para pintarlo. */
+export interface EventoDeCalendarioApi {
+  id: string
+  title: string
+  // ISO 8601 con el desfase de Colombia; solo la fecha en los eventos antiguos sin hora de inicio
+  start: string
+  end: string | null
+  all_day: boolean
+  status: EstadoEvento
+  event_type: string
+  guest_count: number
+  duration_hours: number
+}
+
+/** Los datos de un evento que usan las vistas del calendario (la lista completa de eventos también los trae). */
+export type EventoCalendario = Pick<
+  EventoListado,
+  'id' | 'nombre_evento' | 'fecha_evento' | 'hora_inicio' | 'duracion_horas' | 'tipo_evento' | 'estado' | 'asistentes' | 'es_modalidad_buffet'
+>

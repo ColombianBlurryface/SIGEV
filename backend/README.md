@@ -199,6 +199,7 @@ Todas las rutas empiezan por `/api`. Los cuerpos se envían y reciben en JSON.
 | PUT | `/catalogo/:id/receta` | Registrar o reemplazar la receta de un plato (HU-46) |
 | POST | `/eventos` | Registrar un evento con sus requerimientos |
 | GET | `/eventos` | Lista de eventos ordenada por fecha |
+| GET | `/eventos/calendar?start_date=&end_date=` | Eventos de un rango para el calendario (también `/api/v1/events/calendar`): arreglo de `{ id, title, start, end, all_day, status, event_type, guest_count, duration_hours }`. `start` y `end` en ISO 8601 con `-05:00`; sin hora de inicio, `start` es solo la fecha y `end` es `null`. Incluye el evento que empieza antes y pasa de la medianoche. `status`: `planificacion`, `confirmado`, `realizado` o `cancelado`. `400` si falta una fecha, no es un día real o la inicial es posterior a la final (HU-36) |
 | GET | `/eventos/:id` | Detalle de un evento con sus requerimientos |
 | POST | `/eventos/calcular-compras` | Ingredientes a comprar de unos platos y unos asistentes, antes de guardar el evento (HU-47) |
 | POST | `/inventario` | Registrar un elemento del inventario |
