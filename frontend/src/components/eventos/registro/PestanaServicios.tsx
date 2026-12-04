@@ -113,7 +113,7 @@ export function PestanaServicios({ servicios, duracionHoras, onAgregar, onQuitar
       <Card className="p-5">
         <form onSubmit={agregar} noValidate className="flex flex-col gap-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-base font-bold">Agregar servicio adicional (HU-48)</h2>
+            <h2 className="text-base font-bold">Agregar servicio adicional</h2>
             <span className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
               <DollarSign aria-hidden="true" className="size-3.5" />
               Suma al presupuesto del evento
