@@ -1,8 +1,10 @@
 /**
  * Paso 2 del registro de eventos: pestañas para agregar alimentos (HU-02), bebidas (HU-03),
  * mobiliario (HU-04, relacionado con el inventario en HU-12) y servicios adicionales (HU-05, HU-48),
- * con un resumen lateral de costos.
+ * con un resumen lateral de costos. La pestaña abierta se pinta con el color de su apartado y cada una dice cuántos ítems
+ * tiene o que sigue sin agregar, para que no se quede nada por llenar.
  */
+import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { CATEGORIAS, type Categoria } from '@/lib/categorias'
 import { cn } from '@/lib/utils'
@@ -25,11 +27,25 @@ import { ResumenRequerimientos } from './ResumenRequerimientos'
 
 const PESTANAS: Categoria[] = ['alimentos', 'bebidas', 'mobiliario', 'servicios']
 
-const LINEA_ACTIVA: Record<Categoria, string> = {
-  alimentos: 'border-alimentos',
-  bebidas: 'border-bebidas',
-  mobiliario: 'border-mobiliario',
-  servicios: 'border-servicios',
+const PESTANA_ACTIVA: Record<Categoria, string> = {
+  alimentos: 'border-alimentos bg-alimentos-soft text-alimentos',
+  bebidas: 'border-bebidas bg-bebidas-soft text-bebidas',
+  mobiliario: 'border-mobiliario bg-mobiliario-soft text-mobiliario',
+  servicios: 'border-servicios bg-servicios-soft text-servicios',
+}
+
+const ICONO_ACTIVO: Record<Categoria, string> = {
+  alimentos: 'bg-alimentos text-card',
+  bebidas: 'bg-bebidas text-card',
+  mobiliario: 'bg-mobiliario text-card',
+  servicios: 'bg-servicios text-card',
+}
+
+// «1 agregado», «2 agregadas»: la palabra concuerda con el nombre del apartado
+const describirContenido = (categoria: Categoria, cantidad: number) => {
+  if (cantidad === 0) return 'Sin agregar'
+  const palabra = categoria === 'bebidas' ? 'agregada' : 'agregado'
+  return `${cantidad} ${palabra}${cantidad === 1 ? '' : 's'}`
 }
 
 interface PasoRequerimientosProps {
@@ -91,10 +107,11 @@ export function PasoRequerimientos({ asistentes, duracionHoras, requerimientos, 
             . Corrige sus horas o quítalos en la pestaña Servicios adicionales para poder continuar.
           </Alert>
         )}
-        <div role="tablist" aria-label="Tipo de requerimiento" className="flex flex-wrap gap-1 border-b border-border">
+        <div role="tablist" aria-label="Tipo de requerimiento" className="grid grid-cols-2 border-b border-border sm:grid-cols-4">
           {PESTANAS.map((categoria) => {
             const { etiqueta, icono: Icono, clases } = CATEGORIAS[categoria]
             const seleccionada = categoria === activa
+            const llena = conteo[categoria] > 0
             return (
               <button
                 key={categoria}
@@ -105,16 +122,32 @@ export function PasoRequerimientos({ asistentes, duracionHoras, requerimientos, 
                 aria-controls={`panel-${categoria}`}
                 onClick={() => setActiva(categoria)}
                 className={cn(
-                  '-mb-px flex h-[54px] cursor-pointer items-center gap-2.5 border-b-[3px] px-3.5 text-[15px] font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-                  seleccionada ? cn('text-foreground', LINEA_ACTIVA[categoria]) : 'border-transparent text-subtle',
+                  '-mb-px flex min-w-0 cursor-pointer flex-col justify-between gap-1.5 rounded-t-[10px] border-b-4 px-2.5 py-2.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+                  seleccionada
+                    ? PESTANA_ACTIVA[categoria]
+                    : cn('border-transparent hover:bg-muted', llena ? 'text-foreground' : 'text-muted-foreground'),
                 )}
               >
-                <span aria-hidden="true" className={cn('flex size-7 items-center justify-center rounded-lg', clases)}>
-                  <Icono className="size-4" />
-                </span>
-                {etiqueta}
-                <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-chip px-1.5 text-xs text-subtle">
-                  {conteo[categoria]}
+                <span className="flex items-center gap-2.5 text-[15px] font-bold leading-tight">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'flex size-7 shrink-0 items-center justify-center rounded-lg',
+                      seleccionada ? ICONO_ACTIVO[categoria] : llena ? clases : 'bg-chip text-muted-foreground',
+                    )}
+                  >
+                    <Icono className="size-4" />
+                  </span>
+                  {etiqueta}
+                </span>{' '}
+                <span
+                  className={cn(
+                    'flex items-center gap-1 text-xs font-bold',
+                    llena ? 'text-success-foreground' : seleccionada ? 'text-subtle' : 'text-muted-foreground',
+                  )}
+                >
+                  {llena && <Check aria-hidden="true" className="size-3.5" strokeWidth={3} />}
+                  {describirContenido(categoria, conteo[categoria])}
                 </span>
               </button>
             )

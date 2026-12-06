@@ -51,6 +51,11 @@
   --primary-foreground: #ffffff;
   --accent: #e8ebfc;
   --accent-foreground: #2b3aa8;
+  /* Botones para moverse entre los pasos (Atrás y Siguiente): un color propio, distinto del de «Agregar» y «Guardar» */
+  --navegacion: #0f6e56;
+  --navegacion-hover: #0b5844;
+  --navegacion-foreground: #ffffff;
+  --navegacion-soft: #e1f5ee;
 
   --destructive: #c62828;
   --destructive-soft: #fdecec;
@@ -111,6 +116,10 @@
   --primary-foreground: #15130c;
   --accent: #2a2412;
   --accent-foreground: #e8c95e;
+  --navegacion: #4fc7a5;
+  --navegacion-hover: #72d8bb;
+  --navegacion-foreground: #04241c;
+  --navegacion-soft: #102c24;
 
   --destructive: #f07070;
   --destructive-soft: #301618;
@@ -165,6 +174,10 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-navegacion: var(--navegacion);
+  --color-navegacion-hover: var(--navegacion-hover);
+  --color-navegacion-foreground: var(--navegacion-foreground);
+  --color-navegacion-soft: var(--navegacion-soft);
 
   --color-destructive: var(--destructive);
   --color-destructive-soft: var(--destructive-soft);

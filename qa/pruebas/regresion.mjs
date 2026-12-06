@@ -3519,6 +3519,68 @@ await t('HU-39 Pantalla: el balance no muestra los servicios y siguen en la pest
   await page.goto(`${URL}/eventos?evento=${ev.id}`); await ventanaDetalle().waitFor(); await abrirPestanaDetalle('Servicios'); await ventanaDetalle().getByText(/DJ opcional/).first().waitFor()
 })
 
+// ============ Pestañas de requerimientos y botones de navegación ============
+grupo = 'Pestañas de requerimientos y botones «Atrás» y «Siguiente»'
+const TRANSPARENTE = 'rgba(0, 0, 0, 0)'
+const colores = async (loc) => { await page.mouse.move(0, 0); await page.waitForTimeout(250); return loc.evaluate((e) => { const s = getComputedStyle(e); return { fondo: s.backgroundColor, borde: s.borderTopColor, texto: s.color } }) }
+const apartado = (nombre) => page.getByRole('tab', { name: new RegExp('^' + nombre) })
+const textoDe = async (nombre) => (await apartado(nombre).innerText()).replace(/\s+/g, ' ').trim()
+
+await t('Pestañas: la abierta se pinta distinta y cada una dice si ya tiene algo o sigue sin agregar', async () => {
+  await nuevoEvento('Pestañas' + sufijo, 100); await aRequerimientos()
+  for (const n of ['Alimentos', 'Bebidas', 'Mobiliario', 'Servicios adicionales']) igual(await textoDe(n), `${n} Sin agregar`, 'al empezar:')
+  await escribirServicio('DJ de las pestañas'); await page.getByRole('button', { name: 'Agregar servicio' }).click()
+  await apartado('Servicios').getByText('1 agregado').waitFor()
+  igual(await textoDe('Alimentos'), 'Alimentos Sin agregar', 'las demás no cambian:')
+  await pestana('Mobiliario')
+  igual(await apartado('Mobiliario').getAttribute('aria-selected'), 'true', 'pestaña abierta:')
+  cierto((await colores(apartado('Mobiliario'))).fondo !== TRANSPARENTE, 'la pestaña abierta no tiene fondo')
+  for (const n of ['Alimentos', 'Bebidas', 'Servicios']) igual((await colores(apartado(n))).fondo, TRANSPARENTE, `fondo de ${n}:`)
+  const llena = await colores(apartado('Servicios').getByText('1 agregado')); const vacia = await colores(apartado('Bebidas').getByText('Sin agregar'))
+  cierto(llena.texto !== vacia.texto, 'la pestaña llena y la vacía se ven igual')
+  const lista = await page.getByRole('tablist', { name: 'Tipo de requerimiento' }).evaluate((e) => e.scrollWidth - e.clientWidth)
+  cierto(lista <= 1, `las pestañas no caben: sobran ${lista} px`)
+})
+await t('Botones: «Atrás» y «Siguiente» tienen su propio color, distinto del de «Agregar»', async () => {
+  await nuevoEvento('Botones' + sufijo, 100)
+  const enPaso1 = await colores(page.getByRole('button', { name: /^Siguiente/ }))
+  await aRequerimientos(); await pestana('Servicios')
+  const siguiente = await colores(page.getByRole('button', { name: /^Siguiente/ })); const atras = await colores(page.getByRole('button', { name: 'Atrás' }))
+  const agregar = await colores(page.getByRole('button', { name: 'Agregar servicio' }))
+  igual(enPaso1.fondo, siguiente.fondo, '«Siguiente» en el paso 1 y en el 2:')
+  cierto(siguiente.fondo !== agregar.fondo, '«Siguiente» usa el mismo color que «Agregar»: ' + siguiente.fondo)
+  igual(atras.borde, siguiente.fondo, 'borde de «Atrás»:'); igual(atras.texto, siguiente.fondo, 'texto de «Atrás»:')
+  const id = await guardarEvento()
+  await page.goto(`${URL}/eventos/${id}/editar`); await aRequerimientos()
+  igual((await colores(page.getByRole('button', { name: /^Siguiente/ }))).fondo, siguiente.fondo, '«Siguiente» al editar:')
+  igual((await colores(page.getByRole('button', { name: 'Atrás' }))).borde, siguiente.fondo, '«Atrás» al editar:')
+})
+
+await t('Pestañas del detalle: la abierta se pinta, las demás no, y las que tienen ítems muestran su número', async () => {
+  const r = await api('/eventos', { method: 'POST', body: { nombre_evento: 'Pestañas detalle' + sufijo, fecha_evento: fechaLibre(), tipo_evento: 'Boda', duracion_horas: 5, asistentes: 100, servicios_adicionales: [{ tipo: 'dj', descripcion: 'DJ', cantidad: 1, tipo_cobro: 'por_servicio', valor_unitario: 100000 }] } })
+  igual(r.estado, 201, 'crear el evento:')
+  await page.goto(`${URL}/eventos?evento=${r.cuerpo.evento.id}`); await ventanaDetalle().waitFor()
+  const tab = (n) => ventanaDetalle().getByRole('tab', { name: new RegExp('^' + n) })
+  await tab('Servicios').filter({ hasText: /1/ }).waitFor()
+  await abrirPestanaDetalle(/^Servicios/)
+  cierto((await colores(tab('Servicios'))).fondo !== TRANSPARENTE, 'la pestaña abierta no tiene fondo')
+  for (const n of ['Datos', 'Mobiliario', 'Costo']) igual((await colores(tab(n))).fondo, TRANSPARENTE, `fondo de ${n}:`)
+  cierto((await colores(tab('Mobiliario'))).texto !== (await colores(tab('Datos'))).texto, 'la pestaña sin ítems se ve igual que las demás')
+})
+await t('Selectores: en Inventario y en el balance la opción elegida queda rellena', async () => {
+  const rellena = async (grupoDe, elegida, otra) => {
+    const g = page.getByRole('group', { name: grupoDe }); const boton = (n) => g.getByRole('button', { name: n })
+    await boton(elegida).click()
+    cierto((await colores(boton(elegida))).fondo !== TRANSPARENTE, `${grupoDe}: «${elegida}» no se ve elegida`)
+    igual((await colores(boton(otra))).fondo, TRANSPARENTE, `${grupoDe}: fondo de «${otra}»:`)
+  }
+  await page.goto(`${URL}/inventario`)
+  await rellena('Acción', 'Adquisición', 'Retiro'); await rellena('Acción', 'Nuevo elemento', 'Adquisición')
+  const ev = (await api('/eventos')).cuerpo
+  await abrirBalance((Array.isArray(ev) ? ev : ev.eventos)[0].id)
+  await rellena('Vista del balance', /^Todos/, /^Solo faltantes/); await rellena('Vista del balance', /^Solo faltantes/, /^Todos/)
+})
+
 // ============ M. Transversales ============
 grupo = 'Transversales'
 await t('Modo oscuro se activa y se recuerda al recargar', async () => {

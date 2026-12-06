@@ -18,6 +18,7 @@ import { useInventario } from '@/hooks/useInventario'
 import { useMovimientos } from '@/hooks/useMovimientos'
 import { formatearNumero, normalizar } from '@/lib/formato'
 import { etiquetaCategoria } from '@/lib/inventario'
+import { GRUPO_SEGMENTOS, SEGMENTO, SEGMENTO_ACTIVO, SEGMENTO_INACTIVO } from '@/lib/segmentos'
 import { cn } from '@/lib/utils'
 import { CATEGORIAS_INVENTARIO, type CategoriaInventario, type ElementoInventario } from '@/types/inventario'
 
@@ -113,7 +114,7 @@ export function InventarioPage() {
       <div className="grid items-start gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
         <div className="flex flex-col gap-6 xl:sticky xl:top-0">
           <Card className="flex flex-col gap-5 p-6">
-            <div role="group" aria-label="Acción" className="flex rounded-[10px] bg-chip p-[3px]">
+            <div role="group" aria-label="Acción" className={GRUPO_SEGMENTOS}>
               {(
                 [
                   ['elemento', 'Nuevo elemento', 'flex-[1.6]'],
@@ -127,9 +128,10 @@ export function InventarioPage() {
                   aria-pressed={modo === valor}
                   onClick={() => setModo(valor)}
                   className={cn(
-                    'h-9 min-w-0 cursor-pointer rounded-lg px-1.5 text-[13px] font-bold whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+                    SEGMENTO,
+                    'h-9 min-w-0 px-1.5 text-[13px] whitespace-nowrap',
                     ancho,
-                    modo === valor ? 'bg-card text-foreground shadow-sm dark:bg-input' : 'text-subtle',
+                    modo === valor ? SEGMENTO_ACTIVO : SEGMENTO_INACTIVO,
                   )}
                 >
                   {etiqueta}
