@@ -173,10 +173,12 @@ WHERE NOT EXISTS (SELECT 1 FROM eventos e WHERE e.nombre_evento = v.nombre);
 --      · por unidad: asistentes × unidades por persona; +10 % redondeado hacia arriba
 --      · por botella compartida: asistentes ÷ (botella ÷ porción); +10 % redondeado hacia arriba
 --    El valor unitario es el del catálogo si ya tiene precio; si no, el que va escrito aquí (como al escribirlo
---    en el registro del evento). El costo es la cantidad con margen × valor unitario.
+--    en el registro del evento). El costo es la cantidad con margen × valor unitario; el de los alimentos es
+--    por kilo, así que lo que queda en gramos se divide entre 1.000.
 INSERT INTO evento_productos
     (evento_id, producto_id, porcion_por_persona, cantidad_neta, cantidad_con_margen, unidad_entrega, costo_estimado, componentes_menu)
-SELECT e.id, c.id, p.porcion, n.neto, m.con_margen, n.unidad, m.con_margen * COALESCE(NULLIF(c.precio_unitario, 0), v.precio), v.componentes
+SELECT e.id, c.id, p.porcion, n.neto, m.con_margen, n.unidad, m.con_margen * COALESCE(NULLIF(c.precio_unitario, 0), v.precio)
+       / CASE WHEN c.tipo_calculo = 'porcion_persona' AND n.unidad = 'g' THEN 1000 ELSE 1 END, v.componentes
 FROM (VALUES
     ('[Demo] Boda Martínez & Gómez',      'Medallones de Lomo de Res',       45000, 'Salsa de vino tinto, puré rústico'),
     ('[Demo] Boda Martínez & Gómez',      'Arroz Verde con Almendras',       12000, NULL),
@@ -244,7 +246,7 @@ FROM (VALUES
     ('[Demo] Cumpleaños de Camila',       'mobiliario', 'Silla Chiavari',             NULL,                           80, NULL, NULL),
     ('[Demo] Cumpleaños de Camila',       'mobiliario', 'Mesa de cóctel (alta)',      NULL,                            6, NULL, NULL),
     ('[Demo] Reunión de directivos',      'mobiliario', 'Silla Chiavari',             NULL,                           45, NULL, NULL),
-    -- Servicios (RN-18, COR-06): de 1 a 5 unidades (con tope por tipo) y de 1 a 5 horas sin pasar la duración del evento
+    -- Servicios (RN-18): de 1 a 5 unidades por tipo y horas que no pasan la duración del evento
     ('[Demo] Boda Martínez & Gómez',      'dj',         NULL,                         'DJ para recepción y fiesta',    1,    5, 'Incluye luces básicas'),
     ('[Demo] Boda Martínez & Gómez',      'iluminacion',NULL,                         'Iluminación ambiental',         2,    5, NULL),
     ('[Demo] Quince años de Valentina',   'dj',         NULL,                         'DJ y animación',                1,    5, NULL),

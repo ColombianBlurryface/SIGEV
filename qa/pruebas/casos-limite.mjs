@@ -123,26 +123,28 @@ await caso('DJ de 300 horas en un evento de 4', [400], async () => m(await await
 await caso('Horas mayores a la duración (5 h en un evento de 4 h)', [400], async () => m(await await_call_eventos(ev({ duracion_horas: 4, servicios_adicionales: [srv({ horas: 5 })] }))))
 await caso('Horas iguales a la duración (4 h en un evento de 4 h)', [201], async () => m(await await_call_eventos(ev({ duracion_horas: 4, servicios_adicionales: [srv({ horas: 4 })] }))))
 await caso('Media hora (3,5 h) en un evento de 4 h', [201], async () => m(await await_call_eventos(ev({ duracion_horas: 4, servicios_adicionales: [srv({ horas: 3.5 })] }))))
-console.log('\n== COR-06: horas de 1 a 5 y tope de unidades por tipo de servicio en todo el evento')
+console.log('\n== RN-18 / HU-48: horas de 1 h hasta la duración del evento (ya no hay tope de 5 h) y máximo 5 unidades por tipo de servicio en todo el evento')
 const largo = async (servicios) => m(await await_call_eventos(ev({ duracion_horas: 8, servicios_adicionales: servicios })))
-await caso('DJ de 6 horas en un evento de 8 h (máximo 5 h)', [400], async () => largo([srv({ horas: 6 })]))
-await caso('DJ de 8 horas en un evento de 8 h', [400], async () => largo([srv({ horas: 8 })]))
+await caso('DJ de 6 horas en un evento de 8 h (desde HU-48 no hay tope de 5 h)', [201], async () => largo([srv({ horas: 6 })]))
+await caso('DJ de 8 horas en un evento de 8 h (igual a la duración)', [201], async () => largo([srv({ horas: 8 })]))
+await caso('DJ de 9 horas en un evento de 8 h (pasa de la duración)', [400], async () => largo([srv({ horas: 9 })]))
+await caso('DJ de 5 horas en un evento de 3 h (el límite es la duración del evento, no 5 h)', [400], async () => m(await await_call_eventos(ev({ duracion_horas: 3, servicios_adicionales: [srv({ horas: 5 })] }))))
+await caso('DJ de 3 horas en un evento de 3 h (igual a la duración)', [201], async () => m(await await_call_eventos(ev({ duracion_horas: 3, servicios_adicionales: [srv({ horas: 3 })] }))))
 await caso('DJ de 5 horas en un evento de 8 h (límite exacto)', [201], async () => largo([srv({ horas: 5 })]))
 await caso('DJ de media hora (mínimo 1 h)', [400], async () => largo([srv({ horas: 0.5 })]))
 await caso('DJ de 1 hora (límite exacto)', [201], async () => largo([srv({ horas: 1 })]))
 await caso('DJ de 1,5 horas', [201], async () => largo([srv({ horas: 1.5 })]))
-await caso('4 DJs en una sola línea (máximo 3)', [400], async () => largo([srv({ cantidad: 4 })]))
-await caso('3 DJs en una sola línea (límite exacto)', [201], async () => largo([srv({ cantidad: 3 })]))
-await caso('DJs en dos líneas que suman 4 (2 + 2)', [400], async () => largo([srv({ cantidad: 2 }), srv({ cantidad: 2, descripcion: 'DJ 2' })]))
-await caso('DJs en dos líneas que suman 3 (2 + 1)', [201], async () => largo([srv({ cantidad: 2 }), srv({ cantidad: 1, descripcion: 'DJ 2' })]))
+await caso('6 DJs en una sola línea (máximo 5)', [400], async () => largo([srv({ cantidad: 6 })]))
+await caso('5 DJs en una sola línea (límite exacto)', [201], async () => largo([srv({ cantidad: 5 })]))
+await caso('DJs en dos líneas que suman 6 (3 + 3)', [400], async () => largo([srv({ cantidad: 3 }), srv({ cantidad: 3, descripcion: 'DJ 2' })]))
+await caso('DJs en dos líneas que suman 5 (3 + 2)', [201], async () => largo([srv({ cantidad: 3 }), srv({ cantidad: 2, descripcion: 'DJ 2' })]))
 await caso('Seis líneas de 1 DJ (como en la captura del PO)', [400], async () => largo(Array.from({ length: 6 }, (_, i) => srv({ descripcion: `DJ ${i}` }))))
-await caso('3 de sonido (máximo 2)', [400], async () => largo([srv({ tipo: 'sonido', cantidad: 3 })]))
-await caso('2 de sonido (límite exacto)', [201], async () => largo([srv({ tipo: 'sonido', cantidad: 2 })]))
-await caso('3 de iluminación (máximo 2)', [400], async () => largo([srv({ tipo: 'iluminacion', cantidad: 3 })]))
-await caso('4 de música en vivo (máximo 3)', [400], async () => largo([srv({ tipo: 'musica_en_vivo', cantidad: 4 })]))
-await caso('4 de entretenimiento (máximo 3)', [400], async () => largo([srv({ tipo: 'entretenimiento', cantidad: 4 })]))
-await caso('Tipo «otro» 3 + 3 (máximo 5)', [400], async () => largo([srv({ tipo: 'otro', cantidad: 3 }), srv({ tipo: 'otro', cantidad: 3, descripcion: 'Otro 2' })]))
-await caso('Un servicio de cada tipo en su tope', [201], async () => largo([srv({ cantidad: 3 }), srv({ tipo: 'musica_en_vivo', cantidad: 3 }), srv({ tipo: 'sonido', cantidad: 2 }), srv({ tipo: 'iluminacion', cantidad: 2 }), srv({ tipo: 'entretenimiento', cantidad: 3 }), srv({ tipo: 'otro', cantidad: 5 })]))
+const TIPOS_DE_SERVICIO = ['dj', 'musica_en_vivo', 'sonido', 'iluminacion', 'entretenimiento', 'otro']
+for (const tipo of TIPOS_DE_SERVICIO) {
+  await caso(`5 de «${tipo}» (límite exacto, DEF-04)`, [201], async () => largo([srv({ tipo, cantidad: 5 })]))
+  await caso(`«${tipo}» 3 + 3 (suman 6)`, [400], async () => largo([srv({ tipo, cantidad: 3 }), srv({ tipo, cantidad: 3, descripcion: 'Segunda línea' })]))
+}
+await caso('Un servicio de cada tipo con 5 unidades', [201], async () => largo(TIPOS_DE_SERVICIO.map((tipo) => srv({ tipo, cantidad: 5 }))))
 await caso('Horas con cuarto de hora (3,25)', [400], async () => m(await await_call_eventos(ev({ servicios_adicionales: [srv({ horas: 3.25 })] }))))
 await caso('Horas en 0 o negativas dan 400; sin enviar horas, con cobro por servicio (HU-48), entra', [400], async () => {
   const malas = await Promise.all([0, -2].map(async (h) => (await await_call_eventos(ev({ servicios_adicionales: [srv({ horas: h })] }))).s))
@@ -182,8 +184,8 @@ await caso('Evento con id texto', [400], async () => m(await call('/eventos/abc'
 await caso('Evento con id gigante', [400, 404], async () => m(await call('/eventos/99999999999999999999')))
 await caso('Catálogo: grupo inválido en el filtro', [400], async () => m(await call('/catalogo?clasificacion=xyz')))
 await caso('Catálogo: producto con id texto', [400, 404], async () => m(await call('/catalogo/abc')))
-await caso('Catálogo: alimento de 90 kg por persona', [400], async () => m(await call('/catalogo', { method: 'POST', body: { nombre: n('Pesado'), clasificacion: 'alimento', tipo_calculo: 'porcion_persona', porcion_por_persona: 90000 } })))
-await caso('Catálogo: botella de 100 litros', [400], async () => m(await call('/catalogo', { method: 'POST', body: { nombre: n('Botellón'), clasificacion: 'bebida_general', tipo_calculo: 'botella_compartida', volumen_botella_ml: 100000, tamano_porcion_ml: 125 } })))
+await caso('Catálogo: alimento de 90 kg por persona', [400], async () => m(await call('/catalogo', { method: 'POST', body: { nombre: n('Pesado'), clasificacion: 'alimento', tipo_calculo: 'porcion_persona', porcion_por_persona: 90000, precio_unitario: 1000 } })))
+await caso('Catálogo: botella de 100 litros', [400], async () => m(await call('/catalogo', { method: 'POST', body: { nombre: n('Botellón'), clasificacion: 'bebida_general', tipo_calculo: 'botella_compartida', volumen_botella_ml: 100000, tamano_porcion_ml: 125, precio_unitario: 1000 } })))
 
 console.log('\n== Concurrencia en el registro de eventos')
 await caso('30 registros simultáneos en la misma fecha: entran 3 como máximo', [3], async () => {
@@ -259,7 +261,7 @@ await caso('Cocineros con 601 asistentes (sobre el máximo del evento)', [400], 
 await caso('Cocineros con 40,5 asistentes (decimal)', [400], async () => m(await call('/eventos', { method: 'POST', body: ev({ asistentes: 40.5 }) })))
 
 console.log('\n== HU-46: recetas de platos (RF-54) · entradas raras')
-const platoLimite = (await call('/catalogo', { method: 'POST', body: { nombre: n('Plato límite'), clasificacion: 'alimento', tipo_calculo: 'porcion_persona', porcion_por_persona: 100 } })).c
+const platoLimite = (await call('/catalogo', { method: 'POST', body: { nombre: n('Plato límite'), clasificacion: 'alimento', tipo_calculo: 'porcion_persona', porcion_por_persona: 100, precio_unitario: 1000 } })).c
 const ingLim = (o = {}) => ({ nombre_ingrediente: n('Ing'), unidad_compra: 'kilo', cantidad_porcion: 50, unidad_porcion: 'gramo', ...o })
 const recetaLim = async (lineas, cuerpo) => m(await call(`/catalogo/${platoLimite.id}/receta`, { method: 'PUT', body: cuerpo ?? { ingredientes: lineas } }))
 await caso('Receta con ingrediente de nombre HTML (se guarda como texto)', [200], async () => recetaLim([ingLim({ nombre_ingrediente: n('<img src=x onerror=alert(1)>') })]))
@@ -364,7 +366,7 @@ await caso('Calcular licor con coctel_id de texto, gigante, inexistente, nulo o 
 await caso('Calcular licor sin cócteles da lista vacía (200)', [200], async () => calc({ asistentes: 100, cocteles: [] }))
 
 console.log('\n== Límites de ml, gramos y precio en catálogo y eventos (15.000 ml / 15.000 g)')
-async function catalogoPost(o) { return m(await call('/catalogo', { method: 'POST', body: { nombre: n('Límite ' + Math.random().toString(36).slice(2, 7)), ...o } })) }
+async function catalogoPost(o) { return m(await call('/catalogo', { method: 'POST', body: { nombre: n('Límite ' + Math.random().toString(36).slice(2, 7)), precio_unitario: 1000, ...o } })) }
 for (const [vol, esperado] of [[15000, 400], [5001, 400], [5000, 201]]) await caso(`Catálogo: botella de ${vol} ml`, [esperado], async () => catalogoPost({ clasificacion: 'bebida_general', tipo_calculo: 'botella_compartida', volumen_botella_ml: vol, tamano_porcion_ml: 100 }))
 await caso('Catálogo: porción de 15000 ml', [400], async () => catalogoPost({ clasificacion: 'bebida_general', tipo_calculo: 'botella_compartida', volumen_botella_ml: 750, tamano_porcion_ml: 15000 }))
 for (const [g, esperado] of [[15000, 400], [1001, 400], [1000, 201]]) await caso(`Catálogo: alimento de ${g} g por persona`, [esperado], async () => catalogoPost({ clasificacion: 'alimento', tipo_calculo: 'porcion_persona', porcion_por_persona: g }))
@@ -415,9 +417,9 @@ await caso('Mesero: contacto con 6 dígitos (no alcanza) y con 7 (límite exacto
   const b = await call('/personal', { method: 'POST', body: { nombre_completo: `Siete ${LETRAS_C}`, contacto: String(Math.floor(1000000 + Math.random() * 8999999)) } })
   return { s: a.s === 400 && b.s === 201 ? 400 : `${a.s}/${b.s}`, nota: `6 dígitos ${a.s}, 7 dígitos ${b.s}` }
 })
-await caso('Mesero: el filtro ?rol= acepta mesero y WAITER, rechaza lo demás', [200], async () => {
-  const r = await Promise.all(['mesero', 'WAITER'].map(async (x) => (await call('/personal?rol=' + x)).s))
-  const malos = await Promise.all(['cocinero', 'x', '1'].map(async (x) => (await call('/personal?rol=' + x)).s))
+await caso('Personal: el filtro ?rol= acepta mesero, WAITER y cocinero (HU-55), rechaza lo demás', [200], async () => {
+  const r = await Promise.all(['mesero', 'WAITER', 'cocinero'].map(async (x) => (await call('/personal?rol=' + x)).s))
+  const malos = await Promise.all(['COOK', 'x', '1'].map(async (x) => (await call('/personal?rol=' + x)).s))
   return { s: r.every((x) => x === 200) && malos.every((x) => x === 400) ? 200 : `${r}/${malos}`, nota: `${r} / ${malos}` }
 })
 
@@ -488,7 +490,7 @@ await caso('Asignar, vaciar y volver a asignar deja la lista final correcta', [1
 
 console.log('\n== HU-28: hora de inicio, tope de meseros y cruces de horario')
 const evH = async (hora, extra = {}) => (await call('/eventos', { method: 'POST', body: ev({ ...(hora !== undefined ? { hora_inicio: hora } : {}), ...extra }) }))
-for (const [hora, esperado] of [['00:00', 201], ['23:59', 201], ['09:05', 201], ['24:00', 400], ['25:61', 400], ['18:60', 400], ['6:00', 400], ['18', 400], ['18:00:00', 400], ['', 400], [1800, 400], [null, 201], [true, 400], [[], 400], [{}, 400]]) {
+for (const [hora, esperado] of [['08:00', 201], ['21:00', 201], ['09:05', 201], ['00:00', 400], ['23:59', 400], ['07:59', 400], ['21:01', 400], ['24:00', 400], ['25:61', 400], ['18:60', 400], ['6:00', 400], ['18', 400], ['18:00:00', 400], ['', 400], [1800, 400], [null, 201], [true, 400], [[], 400], [{}, 400]]) {
   await caso(`Evento con hora_inicio ${JSON.stringify(hora)}`, [esperado], async () => m(await evH(hora)))
 }
 await caso('Tope: 6 meseros en un evento de 100 asistentes (5 requeridos) da 400; 5 sí', [400], async () => {
@@ -561,15 +563,44 @@ await caso('Quien «no puede» libera un lugar: con 5 requeridos y uno «no pued
   const vuelve = await estadoDe(e.id, ms[0].id, { estado: 'confirmado' })
   return { s: seis.s === 200 && seis.c?.total_utiles === 5 && vuelve.s === 400 ? 400 : `${seis.s}/${vuelve.s}`, nota: `seis ${seis.s}, vuelve ${vuelve.s}` }
 })
-await caso('Un mesero «no puede» en un evento no bloquea ese horario en otro evento que se cruza; al volver a contar sí da 409', [409], async () => {
-  const dia = (await evH('18:00')).c.evento.fecha_evento.slice(0, 10)
-  const e1 = (await evH('18:00', { fecha_evento: dia, duracion_horas: 4 })).c, e2 = (await evH('19:00', { fecha_evento: dia, duracion_horas: 3 })).c
-  if (!e1.evento || !e2.evento) return { s: 'SIN EVENTOS', nota: `${e1.error} / ${e2.error}` }
-  const [a] = await mesN(1)
-  await put(e1.evento.id, { personal_ids: [a.id] }); await estadoDe(e1.evento.id, a.id, { estado: 'no_puede' })
-  const libre = await put(e2.evento.id, { personal_ids: [a.id] })
-  const vuelve = await estadoDe(e1.evento.id, a.id, { estado: 'por_confirmar' })
-  return { s: libre.s === 200 && vuelve.s === 409 ? 409 : `${libre.s}/${vuelve.s}`, nota: `otro evento ${libre.s}, volver a contar ${vuelve.s}` }
+const diaSiguiente = (d) => new Date(Date.parse(d) + 86400000).toISOString().slice(0, 10)
+await caso('RN-21: un mesero «no puede» queda no disponible para los otros eventos de esa fecha, se crucen o no en horario: asignarlo da 409 y el aviso lo explica', [409], async () => {
+  const e1 = (await evH('18:00')).c.evento
+  if (!e1) return { s: 'SIN EVENTOS' }
+  const dia = e1.fecha_evento.slice(0, 10)
+  const sinCruce = (await evH('08:00', { fecha_evento: dia, duracion_horas: 4 })).c.evento, conCruce = (await evH('19:00', { fecha_evento: dia, duracion_horas: 3 })).c.evento
+  if (!sinCruce || !conCruce) return { s: 'SIN EVENTOS' }
+  const [a] = await mesN(1); await put(e1.id, { personal_ids: [a.id] }); await estadoDe(e1.id, a.id, { estado: 'no_puede' })
+  const r1 = await put(sinCruce.id, { personal_ids: [a.id] }), r2 = await put(conCruce.id, { personal_ids: [a.id] })
+  const explica = [r1, r2].every((r) => /no puede/i.test(r.c?.detalle ?? '') && /ese día/.test(r.c?.detalle ?? '') && r.c?.conflictos?.[0]?.motivo === 'no_puede')
+  const libre = (await call(`/eventos/${sinCruce.id}/meseros`)).c?.total_asignados === 0
+  return { s: r1.s === 409 && r2.s === 409 && explica && libre ? 409 : `${r1.s}/${r2.s}${explica ? '' : ' sin aviso claro'}${libre ? '' : ' quedó asignado'}`, nota: `sin cruce ${r1.s}, con cruce ${r2.s}` }
+})
+await caso('RN-21: en otras fechas (día siguiente y una fecha lejana) el mesero «no puede» de otro evento sigue disponible (200) y en su evento conserva «no puede»', [200], async () => {
+  const e1 = (await evH('18:00')).c.evento
+  if (!e1) return { s: 'SIN EVENTOS' }
+  const siguiente = (await evH('18:00', { fecha_evento: diaSiguiente(e1.fecha_evento.slice(0, 10)) })).c.evento, lejano = (await evH('18:00')).c.evento
+  if (!siguiente || !lejano) return { s: 'SIN EVENTOS' }
+  const [a] = await mesN(1); await put(e1.id, { personal_ids: [a.id] }); await estadoDe(e1.id, a.id, { estado: 'no_puede' })
+  const disp = (await call(`/eventos/${siguiente.id}/meseros/disponibles`)).c?.meseros?.find((x) => x.id === a.id)
+  const r1 = await put(siguiente.id, { personal_ids: [a.id] }), r2 = await put(lejano.id, { personal_ids: [a.id] })
+  const sigue = (await call(`/eventos/${e1.id}/meseros`)).c?.meseros_asignados?.find((x) => x.id === a.id)?.estado === 'no_puede'
+  return { s: r1.s === 200 && r2.s === 200 && disp?.ocupado_en?.length === 0 && sigue ? 200 : `${r1.s}/${r2.s}${sigue ? '' : ' perdió el no puede'}`, nota: `día siguiente ${r1.s}, fecha lejana ${r2.s}` }
+})
+await caso('RN-21: las asignaciones que ya existían conservan su estado (y se pueden seguir sincronizando); al volver a contar, otro «no puede» ese día da 409', [409], async () => {
+  const e1 = (await evH('18:00')).c.evento
+  if (!e1) return { s: 'SIN EVENTOS' }
+  const manana = (await evH('08:00', { fecha_evento: e1.fecha_evento.slice(0, 10), duracion_horas: 4 })).c.evento
+  if (!manana) return { s: 'SIN EVENTOS' }
+  const [a, b] = await mesN(2); await put(e1.id, { personal_ids: [a.id] }); await put(manana.id, { personal_ids: [a.id] }); await estadoDe(manana.id, a.id, { estado: 'confirmado' })
+  const marca = await estadoDe(e1.id, a.id, { estado: 'no_puede' })
+  const intacto = (await call(`/eventos/${manana.id}/meseros`)).c?.meseros_asignados?.find((x) => x.id === a.id)?.estado === 'confirmado'
+  const sync = await put(manana.id, { personal_ids: [a.id, b.id] })
+  const sigue = sync.c?.meseros_asignados?.find((x) => x.id === a.id)?.estado === 'confirmado'
+  const vuelve = await estadoDe(e1.id, a.id, { estado: 'por_confirmar' })
+  await estadoDe(e1.id, a.id, { estado: 'no_puede' }); await estadoDe(manana.id, a.id, { estado: 'no_puede' })
+  const bloqueado = await estadoDe(e1.id, a.id, { estado: 'por_confirmar' })
+  return { s: marca.s === 200 && intacto && sync.s === 200 && sigue && vuelve.s === 200 && bloqueado.s === 409 ? 409 : `${marca.s}/${intacto}/${sync.s}/${sigue}/${vuelve.s}/${bloqueado.s}`, nota: `marcar ${marca.s}, sincronizar ${sync.s}, volver a contar ${vuelve.s}, con otro «no puede» ${bloqueado.s}` }
 })
 await caso('Eliminar a un mesero (HU-27) lo saca del conteo del evento, tenga el estado que tenga', [0], async () => {
   const e = await evAsig(); const [a] = await mesN(1); await put(e.id, { personal_ids: [a.id] }); await estadoDe(e.id, a.id, { estado: 'confirmado' })

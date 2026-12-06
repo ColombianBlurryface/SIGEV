@@ -103,7 +103,7 @@ Corre con el ejecutor de pruebas que trae Node (`node --test`) los cálculos pur
 - **34 elementos de inventario base** (mobiliario y vajilla) con cantidad 0, para registrar las cantidades reales con «Actualizar» o «Adquisición».
 - Renombra productos que ya existían para no duplicarlos.
 
-Se puede ejecutar varias veces: no duplica nada y no pisa precios escritos desde la pantalla Catálogo. **Todos los productos nuevos quedan sin precio**; las porciones y presentaciones son las habituales y se ajustan desde el Catálogo. Incluye, comentada, una limpieza opcional de los datos de prueba marcados con «(borrar)».
+Se puede ejecutar varias veces: no duplica nada y no pisa precios escritos desde la pantalla Catálogo. **Todos los productos nuevos quedan sin precio** (hay que escribírselo desde el Catálogo, donde es obligatorio para guardar); las porciones y presentaciones son las habituales y se ajustan desde el Catálogo. Incluye, comentada, una limpieza opcional de los datos de prueba marcados con «(borrar)».
 
 ---
 
@@ -187,12 +187,19 @@ Todas las rutas empiezan por `/api`. Los cuerpos se envían y reciben en JSON.
 | PUT / POST | `/eventos/:id/meseros` | Asignar meseros a un evento: sincroniza la lista completa `{ personal_ids: [..] }` (HU-28) |
 | PATCH | `/eventos/:id/meseros/:personalId/estado` | Cambia el estado de UNA asignación: `{ "estado": "por_confirmar" \| "confirmado" \| "no_puede" }` (también `PENDING`, `CONFIRMED`, `UNAVAILABLE`, y la ruta `/eventos/:id/staff/:personalId/status` con `{ "status": … }`) (HU-29) |
 | GET | `/eventos/:id/staff/waiters` | Lista de meseros programados del evento para el checklist: `{ event_id, total_assigned, staff_checklist: [{ staff_id, full_name, contact_info, assignment_status }] }` (HU-30) |
+| GET | `/eventos/:id/staff/cooks` | Lista de cocineros programados del evento para el checklist, con la misma forma que la de meseros (HU-57) |
+| GET | `/eventos/:id/summary` | Resumen para la ficha del calendario: `{ event_id, title, event_type, guest_count, logistics_status, total_resources, missing_resources, completion_percentage }`. `logistics_status`: `COMPLETED`, `PENDING_RESOURCES`, `NOT_STARTED` (sin requerimientos ni personal asignado) o `NOT_APPLICABLE` (cancelado, sin conteos). Se calcula con el mismo motor del balance y no escribe en la base. `404` si el evento no existe o el id es incorrecto (HU-37) |
+| GET | `/eventos/:id/cocineros` | Cocineros asignados a un evento y cuántos faltan frente a los requeridos, 2 por cada 25 asistentes (HU-56) |
+| GET | `/eventos/:id/cocineros/disponibles` | Cocineros registrados marcando los asignados y los ocupados en otro evento (HU-56) |
+| PUT / POST | `/eventos/:id/cocineros` | Asignar cocineros a un evento: sincroniza la lista de cocineros `{ personal_ids: [..] }` sin tocar los meseros (HU-56) |
+| PATCH | `/eventos/:id/cocineros/:personalId/estado` | Cambia el estado de la asignación de un cocinero (HU-56). `/eventos/:id/staff/:personalId/status` sirve para meseros y cocineros |
 | GET | `/catalogo/recetas` | Resumen: cuántos ingredientes tiene la receta de cada plato (HU-46) |
 | GET | `/catalogo/ingredientes` | El maestro de ingredientes con su unidad de compra (HU-46) |
 | GET | `/catalogo/:id/receta` | La receta de un plato (HU-46) |
 | PUT | `/catalogo/:id/receta` | Registrar o reemplazar la receta de un plato (HU-46) |
 | POST | `/eventos` | Registrar un evento con sus requerimientos |
 | GET | `/eventos` | Lista de eventos ordenada por fecha |
+| GET | `/eventos/calendar?start_date=&end_date=` | Eventos de un rango para el calendario (también `/api/v1/events/calendar`): arreglo de `{ id, title, start, end, all_day, status, event_type, guest_count, duration_hours }`. `start` y `end` en ISO 8601 con `-05:00`; sin hora de inicio, `start` es solo la fecha y `end` es `null`. Incluye el evento que empieza antes y pasa de la medianoche. `status`: `planificacion`, `confirmado`, `realizado` o `cancelado`. `400` si falta una fecha, no es un día real o la inicial es posterior a la final (HU-36) |
 | GET | `/eventos/:id` | Detalle de un evento con sus requerimientos |
 | POST | `/eventos/calcular-compras` | Ingredientes a comprar de unos platos y unos asistentes, antes de guardar el evento (HU-47) |
 | POST | `/inventario` | Registrar un elemento del inventario |
@@ -259,7 +266,7 @@ Con `?incluir_inactivos=true` también llegan los productos desactivados (lo usa
 
 #### `POST /api/catalogo`
 
-Crea un producto. `precio_unitario` es opcional: sin precio queda en `0` y se escribe después (en la pantalla de Catálogo o al registrar el evento). Los datos dependen de cómo se consume:
+Crea un producto. `precio_unitario` es **obligatorio y mayor que 0** (HU-43 · RF-50): un número de `0.01` a `100000000`; si falta, es `0` o no es un número, responde `400`. Los datos dependen de cómo se consume:
 
 ```json
 { "nombre": "Cerveza Águila 330 ml", "clasificacion": "bebida_general",
@@ -281,7 +288,7 @@ La unidad de medida se deduce del tipo. Los números deben enviarse como número
 
 #### `PUT /api/catalogo/:id`
 
-Edita un producto; se envían todos los campos, igual que al crearlo. Si el producto **ya se usó en algún evento**, no se puede cambiar su `clasificacion` ni su `tipo_calculo` (`409`); sí el nombre, las porciones y el precio. Los eventos ya guardados conservan sus cantidades y costos.
+Edita un producto; se envían todos los campos, igual que al crearlo (el precio sigue siendo obligatorio, así que un producto antiguo sin precio necesita uno para poder editarse). Si el producto **ya se usó en algún evento**, no se puede cambiar su `clasificacion` ni su `tipo_calculo` (`409`); sí el nombre, las porciones y el precio. Los eventos ya guardados conservan sus cantidades y costos.
 
 #### `PUT /api/catalogo/:id/receta` y `GET /api/catalogo/:id/receta` (HU-46 · RF-54)
 
@@ -320,7 +327,7 @@ Respuesta `200` (la misma de `GET`):
 
 #### `POST /api/personal` y `GET /api/personal` (HU-26 · RF-33)
 
-Personal de servicio, hoy solo **meseros**. Una sola tabla `personal` con un `rol` (`mesero` hoy; cocineros u otros perfiles después, sin tablas nuevas) y `activo`, que permite el borrado lógico de la HU-27.
+Personal de servicio: **meseros** y **cocineros** (HU-55). Una sola tabla `personal` con un `rol` (`mesero` o `cocinero`) y `activo`, que permite el borrado lógico de la HU-27.
 
 ```json
 { "nombre_completo": "Carlos Rodríguez", "contacto": "3001234567", "rol": "mesero" }
@@ -340,11 +347,15 @@ Las reglas están en [`src/config/reglasRegistroPersonal.js`](src/config/reglasR
 
 **`DELETE /api/personal/:id` (HU-27 · RF-34).** Elimina un mesero con **borrado lógico**: pone `activo = false` (la fila del mesero no se borra, pero **sus asignaciones a eventos sí**: RF-38, sin historial de asignaciones) y deja de aparecer en `GET /api/personal`. Respuestas: `204` sin cuerpo; `404` si el mesero no existe o ya fue eliminado (`«El mesero con ID 123 no existe o ya fue eliminado.»`); `400` si el id no es un entero positivo (`abc`, `0`, `-1`, `1.5`, gigantes); `401` sin sesión. Es una sola sentencia (`UPDATE … WHERE id = $1 AND activo = true`): 10 eliminaciones simultáneas del mismo mesero dan un `204` y nueve `404`, nunca un `500`. Un mesero eliminado se puede volver a registrar con los mismos datos (el índice único solo cuenta a los activos).
 
+**Asignar cocineros a un evento (HU-56 · RF-63).** Funciona igual que la asignación de meseros (mismas rutas con `cocineros`, mismas reglas de tope, cruces, estados y «no puede»), con **2 cocineros requeridos por cada 25 asistentes**. La respuesta trae `cocineros_requeridos` y `cocineros_asignados` (y, en los dos roles, `rol`, `requeridos` y `asignados`); el detalle del evento incluye `asignacion_cocineros`. Cada rol se sincroniza por separado: guardar uno no quita las asignaciones del otro. La lógica común está en `src/controllers/asignacionPersonalController.js`. No necesita SQL nuevo.
+
 **Asignar meseros a un evento (HU-28 · RF-35).** `PUT /api/eventos/:id/meseros` (también `POST`, como lo define la historia) con `{ "personal_ids": [3, 7, 9] }` **sincroniza la lista completa**: los meseros que no vienen se quitan, los nuevos se agregan (sin duplicar) y una lista vacía los quita a todos. `GET /api/eventos/:id/meseros` y el bloque `asignacion_meseros` del detalle del evento devuelven lo mismo:
 
-**Estado de la asignación (HU-29 · RF-36).** Cada fila de `evento_personal` tiene `estado`: `por_confirmar` (el valor con el que nace toda asignación), `confirmado` o `no_puede` (columna con restricción `CHECK`; SQL en `docs/sql-hu-29-estado-asignacion.sql`). `PATCH /api/eventos/:id/meseros/:personalId/estado` con `{ "estado": … }` (o `{ "status": "CONFIRMED" }`) lo cambia y responde `{ evento_id, personal_id, nombre_completo, estado, event_id, staff_id, full_name, assignment_status, asignacion }`; el estado inválido da **400**, un mesero que no está asignado a ese evento (o un evento inexistente) **404**, y un evento realizado o cancelado **409**. Cada mesero de `meseros_asignados` trae `estado` y `assignment_status`, y la respuesta suma `total_utiles` (los que cuentan: por confirmar y confirmados), `por_confirmar`, `confirmados` y `no_pueden`; `total_asignados` sigue siendo la cantidad total. **Quien está «no puede» no cuenta** para el estándar: `deficit`/`excedente`, el tope de meseros y la alerta de personal de la HU-25 (`assigned_count`) usan `total_utiles` (5 requeridos, 5 asignados y uno «no puede» → 4 asignados y diferencia −1), y tampoco bloquea su horario en otro evento. Volver a contar a alguien que «no puede» exige que quepa en el tope (400) y que no se cruce con otro evento (409). Sincronizar la lista (`PUT`/`POST`) **conserva el estado** de los que ya estaban, agrega los nuevos como `por_confirmar` y borra solo los que salen.
+**Estado de la asignación (HU-29 · RF-36).** Cada fila de `evento_personal` tiene `estado`: `por_confirmar` (el valor con el que nace toda asignación), `confirmado` o `no_puede` (columna con restricción `CHECK`; SQL en `docs/sql-hu-29-estado-asignacion.sql`). `PATCH /api/eventos/:id/meseros/:personalId/estado` con `{ "estado": … }` (o `{ "status": "CONFIRMED" }`) lo cambia y responde `{ evento_id, personal_id, nombre_completo, estado, event_id, staff_id, full_name, assignment_status, asignacion }`; el estado inválido da **400**, un mesero que no está asignado a ese evento (o un evento inexistente) **404**, y un evento realizado o cancelado **409**. Cada mesero de `meseros_asignados` trae `estado` y `assignment_status`, y la respuesta suma `total_utiles` (los que cuentan: por confirmar y confirmados), `por_confirmar`, `confirmados` y `no_pueden`; `total_asignados` sigue siendo la cantidad total. **Quien está «no puede» no cuenta** para el estándar: `deficit`/`excedente`, el tope de meseros y la alerta de personal de la HU-25 (`assigned_count`) usan `total_utiles` (5 requeridos, 5 asignados y uno «no puede» → 4 asignados y diferencia −1), **Además (RN-21 · DEF-02), un mesero «no puede» queda no disponible para los demás eventos de esa fecha**, a cualquier hora y aunque no se crucen: asignarlo ahí da **409** (`conflictos[].motivo = "no_puede"`) y `GET /api/eventos/:id/meseros/disponibles` lo trae con ese evento en `ocupado_en` (con `motivo: "no_puede"`; los cruces de horario traen `motivo: "cruce"`). En las demás fechas sigue disponible y en su evento conserva «no puede». Quien ya estaba asignado a un evento de esa fecha antes de marcar el «no puede» conserva su asignación y su estado (no se le revisa de nuevo). Volver a contar a alguien que «no puede» exige que quepa en el tope (400) y que no se cruce con otro evento ni haya marcado «no puede» en otro evento de esa misma fecha (409). Sincronizar la lista (`PUT`/`POST`) **conserva el estado** de los que ya estaban, agrega los nuevos como `por_confirmar` y borra solo los que salen.
 
 **Lista de meseros programados (HU-30 · RF-37 / RF-38).** `GET /api/eventos/:id/staff/waiters` devuelve `{ event_id, total_assigned, staff_checklist }`; cada elemento trae `staff_id`, `full_name`, `contact_info` y `assignment_status` (`PENDING`, `CONFIRMED`, `UNAVAILABLE`), más los mismos datos con nombres en español (`personal_id`, `nombre_completo`, `contacto`, `estado`). Se arma con **una sola consulta** (JOIN de `evento_personal` con `personal`, solo meseros activos, ordenados por nombre), sin consultar mesero por mesero. Un evento sin meseros asignados responde **200** con `staff_checklist: []` y `total_assigned: 0`; un evento que no existe, **404**; un id inválido, **400**. **Sin historial (RF-38):** la tabla `evento_personal` no tiene borrado lógico: sincronizar la lista (`PUT`/`POST`) borra las filas de los meseros que salen, y eliminar un mesero (`DELETE /api/personal/:id`) borra todas sus asignaciones en la misma transacción, así que la base no guarda rastro de que estuvo asignado.
+
+**Lista de cocineros programados (HU-57 · RF-64).** `GET /api/eventos/:id/staff/cooks` devuelve la misma forma que `staff/waiters`, solo con los cocineros asignados al evento y activos. Tampoco hay historial.
 
 ```json
 {
@@ -366,7 +377,9 @@ Las reglas están en [`src/config/reglasRegistroPersonal.js`](src/config/reglasR
 | Concurrencia | El evento y los meseros de la lista se bloquean durante la sincronización (en orden de id): dos asignaciones a la vez del mismo mesero a eventos que se cruzan dejan entrar solo una (la otra recibe `409`); eliminar un mesero mientras se asigna nunca deja un inactivo asignado |
 | Mesero eliminado después (HU-27) | Sus asignaciones a eventos se borran (RF-38, HU-30): deja de contar y de aparecer, y el déficit se recalcula solo |
 
-**Hora de inicio del evento.** `POST /api/eventos` acepta `hora_inicio` (`"18:00"`, formato `HH:MM` de `00:00` a `23:59`; cualquier otra cosa da `400`). Es **opcional en la API** (los eventos anteriores no la tienen) pero el registro en pantalla la exige. Se devuelve en la lista y el detalle como `"hora_inicio": "18:00"` (o `null`). Sin ella no se puede saber si dos eventos se cruzan.
+**Hora de inicio del evento.** `POST /api/eventos` acepta `hora_inicio` (`"18:00"`, formato `HH:MM` de `00:00` a `23:59`; cualquier otra cosa da `400`). Es **opcional en la API** (los eventos anteriores no la tienen) pero el registro en pantalla la exige. En pantalla se escribe en **formato de 12 horas** (HU-52: «7:30» y a. m./p. m.; 12:00 p. m. es mediodía y 12:00 a. m. es medianoche) y el frontend la convierte a `HH:MM` de 24 horas antes de enviarla: la API y la base de datos no cambian. Se devuelve en la lista y el detalle como `"hora_inicio": "18:00"` (o `null`). Sin ella no se puede saber si dos eventos se cruzan.
+
+Al **registrar** un evento para hoy, la hora de inicio no puede haber pasado (hora de Colombia); responde `400` (RN-14). Al editar no se exige.
 
 Necesita una columna y una tabla nuevas (solo agregan): `docs/sql-hu-28-asignacion-meseros.sql`. Las reglas están en [`src/config/reglasAsignacionPersonal.js`](src/config/reglasAsignacionPersonal.js) y se prueban con `npm test`.
 
@@ -414,6 +427,7 @@ Activa o desactiva un producto. Un producto desactivado deja de ofrecerse en los
 - `precio_unitario` es opcional: es el valor unitario (por unidad, por botella o por kg) escrito en el evento. Si no se envía, se usa el del catálogo. Debe ser un número mayor o igual a 0 (`400` si no). El costo guardado se calcula con ese valor, y el detalle del evento lo devuelve como el precio realmente usado.
 - El mobiliario se envía como servicio adicional con `tipo: "mobiliario"`. Con `producto_id` se relaciona con un elemento del inventario de categoría `Mobiliario` (HU-12); en ese caso la descripción se toma del inventario. Sin `producto_id`, el elemento no está en el inventario y todo se alquila.
 - Un mismo elemento del inventario no puede repetirse en el evento (`400`).
+- Todo servicio cuyo `tipo` no sea `mobiliario` (DJ, música en vivo, sonido, iluminación, entretenimiento, otro) es **opcional** (HU-38 y HU-39 · RF-47, RF-48): se registra, se consulta en el evento y su valor suma al costo estimado (HU-48), pero no genera personal, alimentos, bebidas ni mobiliario y **no aparece en el balance logístico**.
 - Todo se guarda en una transacción: si algo falla, no queda nada a medias.
 
 Respuesta `201`: `{ "mensaje": "...", "evento": { "id": 4, "estado": "planificacion", ... } }`
@@ -431,7 +445,7 @@ Respuesta `201`: `{ "mensaje": "...", "evento": { "id": 4, "estado": "planificac
 | Observaciones | Texto de máximo 2.000 caracteres |
 | Productos | Lista de máximo 100; `producto_id` entero que exista y esté activo; sin repetir un producto; alimentos de 1 a 1.000 g por persona; bebidas individuales de 1 a 10 unidades por persona (RN-15); el valor unitario, de 0 a 100.000.000 |
 | Mobiliario | Entero de 1 a 2.000 por línea (RN-17); «Otro» exige descripción |
-| Servicios (DJ, música en vivo, sonido, iluminación, entretenimiento, otro) | **RN-18:** `cantidad` (unidades) entera de 1 a 5 y `horas` en horas completas o medias horas, **de 1 a 5** y **sin superar la duración del evento**; **COR-06:** tope de unidades por tipo en todo el evento, sumando las líneas (`dj` 3, `musica_en_vivo` 3, `entretenimiento` 3, `sonido` 2, `iluminacion` 2, `otro` 5); tipo de la lista; descripción obligatoria (máximo 300 caracteres); notas de máximo 300 |
+| Servicios (DJ, música en vivo, sonido, iluminación, entretenimiento, otro) | **RN-18:** `cantidad` (unidades) entera de 1 a 5; `horas` (cobro por hora) en horas completas o medias horas, desde 1 y **sin superar la duración del evento**; las unidades de un mismo `tipo` no pasan de **5 en todo el evento**, sumando las líneas (COR-06, DEF-04); tipo de la lista; descripción obligatoria (máximo 300 caracteres); notas de máximo 300 |
 
 El registro de un evento toma un candado por fecha dentro de la transacción: con varias peticiones simultáneas para el mismo día entran 3 como máximo, no más. Las horas de cada servicio se guardan en la columna `horas` de `requerimientos_adicionales` (opcional, por eso los servicios guardados antes de esta regla no la tienen). Si se crea la base de cero con `schema.sql` ya viene incluida; en una base existente hay que agregarla (ver `docs/despliegue-y-sql-pendiente.md`).
 
@@ -602,4 +616,4 @@ Lo hace `crearEvento` en [`controllers/eventosController.js`](src/controllers/ev
 | `unidad_persona` | asistentes × unidades por persona + 10%, hacia arriba | Cerveza 2 und → 500 → **550 und** |
 | `botella_compartida` | asistentes ÷ (volumen ÷ porción) + 10%, hacia arriba | Vino 750 ml / copa 150 ml → 50 → **55 botellas** |
 
-Costo estimado = cantidad con margen × precio unitario del catálogo.
+Costo estimado = cantidad con margen × precio unitario del catálogo. **En los alimentos el precio es por kg** (HU-20): si la cantidad queda en gramos se pasa a kilos antes de multiplicar (1 g × 100 asistentes → 110 g × $12.000/kg = **$1.320**), y el `precio_unitario` del detalle del evento se devuelve por kg. Los costos guardados antes de esta corrección se arreglan con [`docs/sql-hu-20-costo-gramos.sql`](../docs/sql-hu-20-costo-gramos.sql).

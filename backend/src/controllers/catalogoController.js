@@ -33,6 +33,7 @@ const UNIDAD_POR_TIPO = {
 
 const LIMITE_NUMERO = 100000; // gramos, unidades o mililitros: más que esto es casi seguro un error
 const LIMITE_PRECIO = 100000000;
+const PRECIO_MINIMO = 0.01;   // la columna guarda 2 decimales: menos que esto quedaría en 0
 const LIMITE_GRAMOS = 1000;   // un alimento no pasa de 1 kg por persona
 const LIMITE_BOTELLA_ML = 5000; // la botella más grande que se maneja: 5 litros
 
@@ -62,12 +63,6 @@ const validarProducto = (body) => {
       error: `Para ${clasificacion} el tipo de cálculo debe ser uno de: ${TIPOS_POR_CLASIFICACION[clasificacion].join(', ')}.`
     };
   }
-  // El precio es opcional: sin precio queda en 0 y se escribe después (desde el catálogo o al registrar el evento)
-  const precio = precio_unitario === undefined || precio_unitario === null ? 0 : precio_unitario;
-  if (typeof precio !== 'number' || !Number.isFinite(precio) || precio < 0 || precio > LIMITE_PRECIO) {
-    return { error: 'El precio debe ser un número mayor o igual a 0.' };
-  }
-
   let porcion = 0;
   let volumen = 0;
   let tamano = 0;
@@ -93,6 +88,14 @@ const validarProducto = (body) => {
     porcion = porcion_por_persona;
   }
 
+  // El precio es obligatorio al crear y al editar (HU-43 · RF-50): sin él, el producto sumaría $0 en los eventos
+  if (precio_unitario === undefined || precio_unitario === null || precio_unitario === '') {
+    return { error: 'El precio es obligatorio.' };
+  }
+  if (typeof precio_unitario !== 'number' || !Number.isFinite(precio_unitario) || precio_unitario < PRECIO_MINIMO || precio_unitario > LIMITE_PRECIO) {
+    return { error: 'El precio debe ser un número mayor que 0 y de máximo 100.000.000.' };
+  }
+
   return {
     valores: {
       nombre,
@@ -102,7 +105,7 @@ const validarProducto = (body) => {
       unidad: UNIDAD_POR_TIPO[tipo_calculo],
       volumen,
       tamano,
-      precio
+      precio: precio_unitario
     }
   };
 };
@@ -117,6 +120,36 @@ const obtenerCatalogo = async (req, res) => {
   try {
     const { clasificacion, incluir_inactivos } = req.query;
     const incluirInactivos = incluir_inactivos === 'true';
+
+    // Auto-sincronización de cócteles activos hacia catalogo_productos (HU-44, HU-45)
+    // Garantiza que recetas de cócteles creadas o existentes en la tabla cocteles aparezcan en el catálogo de eventos
+    try {
+      await pool.query(`
+        INSERT INTO catalogo_productos (
+          nombre, clasificacion, tipo_calculo, porcion_por_persona,
+          unidad_medida, volumen_botella_ml, tamano_porcion_ml, precio_unitario, activo
+        )
+        SELECT c.nombre, 'bar_cocteleria', 'unidad_persona', 1, 'cócteles', 0, 0, 18000, true
+        FROM cocteles c
+        WHERE c.activo = true
+          AND NOT EXISTS (
+            SELECT 1 FROM catalogo_productos cp
+            WHERE LOWER(TRIM(cp.nombre)) = LOWER(TRIM(c.nombre))
+              AND cp.categoria_inventario IS NULL
+          )
+      `);
+      await pool.query(`
+        UPDATE catalogo_productos cp
+        SET activo = true, clasificacion = 'bar_cocteleria', tipo_calculo = 'unidad_persona', porcion_por_persona = 1, unidad_medida = 'cócteles'
+        FROM cocteles c
+        WHERE LOWER(TRIM(cp.nombre)) = LOWER(TRIM(c.nombre))
+          AND c.activo = true
+          AND cp.categoria_inventario IS NULL
+          AND (cp.activo = false OR cp.clasificacion <> 'bar_cocteleria' OR cp.tipo_calculo <> 'unidad_persona')
+      `);
+    } catch (_syncErr) {
+      // Ignorar si la tabla cocteles aún no existe en el entorno o en tests aislados
+    }
 
     // Un grupo que no existe daba un error 500 de la base de datos (enum inválido): ahora es un 400 claro
     if (clasificacion !== undefined && clasificacion !== '' && !CLASIFICACIONES.includes(clasificacion)) {

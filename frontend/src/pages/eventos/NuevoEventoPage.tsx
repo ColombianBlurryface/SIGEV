@@ -2,9 +2,9 @@
  * Página "Registrar evento": asistente de 3 pasos (datos, requerimientos y resumen).
  * Todo se guarda en el navegador mientras se avanza y se envía al servidor en un solo POST al final.
  */
-import { ArrowLeft, Check, ChevronRight, LoaderCircle } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { AlertTriangle, ArrowLeft, Check, ChevronRight, LoaderCircle } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useBlocker, useSearchParams } from 'react-router-dom'
 import { PasoDatos } from '@/components/eventos/registro/PasoDatos'
 import { PasoRequerimientos } from '@/components/eventos/registro/PasoRequerimientos'
 import { PasoResumen } from '@/components/eventos/registro/PasoResumen'
@@ -12,9 +12,12 @@ import { PasosRegistro, type Paso } from '@/components/eventos/registro/PasosReg
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
+import { Modal } from '@/components/ui/modal'
+import { VISTAS, type RegresoAlCalendario } from '@/lib/calendario'
 import { etiquetaServicio, TIPO_MOBILIARIO } from '@/lib/categorias'
-import { formatearFecha, formatearNumero } from '@/lib/formato'
-import { MAX_EVENTOS_POR_FECHA, validarAsistentes, validarEvento, type ErroresEvento, type ValoresEvento } from '@/lib/reglasEvento'
+import { formatearFecha, formatearNumero, hoyIso } from '@/lib/formato'
+import { de24Horas } from '@/lib/horario'
+import { MAX_EVENTOS_POR_FECHA, fechaMaxima, horaInicio24, validarAsistentes, validarEvento, type ErroresEvento, type ValoresEvento } from '@/lib/reglasEvento'
 import { describirHoras, serviciosFueraDeDuracion } from '@/lib/reglasServicios'
 import { ApiError } from '@/services/api'
 import { eventosService } from '@/services/eventosService'
@@ -25,10 +28,19 @@ const VALORES_INICIALES: ValoresEvento = {
   nombre: '',
   tipo: '',
   fecha: '',
-  horaInicio: '',
+  horaTexto: '',
+  horaPeriodo: '',
   duracion: '',
   asistentes: '',
   observaciones: '',
+}
+
+/** Desde el calendario (HU-36) se llega con la fecha y a veces la hora en el enlace: quedan puestas en el paso 1. */
+function valoresIniciales(parametros: URLSearchParams): ValoresEvento {
+  const fecha = parametros.get('fecha') ?? ''
+  const fechaValida = /^\d{4}-\d{2}-\d{2}$/.test(fecha) && fecha >= hoyIso() && fecha <= fechaMaxima()
+  const { texto, periodo } = de24Horas(parametros.get('hora'))
+  return { ...VALORES_INICIALES, fecha: fechaValida ? fecha : '', horaTexto: texto, horaPeriodo: periodo }
 }
 
 const TITULOS: Record<Paso, { titulo: string; descripcion: string }> = {
@@ -47,11 +59,37 @@ export function NuevoEventoPage() {
   const navigate = useNavigate()
   const { eventos } = useEventos()
   const [paso, setPaso] = useState<Paso>(1)
-  const [valores, setValores] = useState<ValoresEvento>(VALORES_INICIALES)
+  const [parametros] = useSearchParams()
+  const [valores, setValores] = useState<ValoresEvento>(() => valoresIniciales(parametros))
+  // Si el registro empezó en el calendario (HU-36), al guardar o cancelar se vuelve allí, a la misma vista
+  const desdeCalendario = parametros.get('origen') === 'calendario'
+  const vistaDeOrigen = VISTAS.find((v) => v.valor === parametros.get('vista'))?.valor ?? 'mes'
   const [requerimientos, setRequerimientos] = useState<RequerimientosEvento>(REQUERIMIENTOS_VACIOS)
   const [intentoAvanzar, setIntentoAvanzar] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [errorServidor, setErrorServidor] = useState<string | null>(null)
+  // DEF-03 (HU-05, RF-06): el paso 2 se monta la primera vez que se visita y después solo se oculta, así lo escrito sin
+  // agregar en cualquier apartado (y el apartado abierto) siguen ahí al volver de otro paso
+  const [requerimientosVisitados, setRequerimientosVisitados] = useState(false)
+  const permitirNavegacionRef = useRef(false)
+
+  // Bloquea cualquier navegación hacia otra ruta mientras se crea el evento
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      !permitirNavegacionRef.current && currentLocation.pathname !== nextLocation.pathname,
+  )
+
+  // Previene cierre o recarga accidental de la pestaña en el navegador
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!permitirNavegacionRef.current) {
+        e.preventDefault()
+        e.returnValue = ''
+      }
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [])
 
   // Cuenta cuántos eventos hay ya registrados en esa misma fecha
   const eventosEnFecha = valores.fecha
@@ -61,7 +99,7 @@ export function NuevoEventoPage() {
   // Los errores del paso 1 solo se muestran después del primer intento de avanzar,
   // para no llenar de rojo el formulario mientras el usuario apenas empieza a escribir.
   const errores: ErroresEvento = intentoAvanzar
-    ? validarEvento(valores, eventosEnFecha)
+    ? validarEvento(valores, eventosEnFecha, true)
     : eventosEnFecha >= MAX_EVENTOS_POR_FECHA
       ? { fecha: `Ya no se puede registrar más. Esta fecha ya tiene el límite máximo de ${MAX_EVENTOS_POR_FECHA} eventos programados.` }
       : {}
@@ -88,12 +126,13 @@ export function NuevoEventoPage() {
   function irAPaso(destino: Paso) {
     setErrorServidor(null)
     setPaso(destino)
+    if (destino === 2) setRequerimientosVisitados(true)
     document.querySelector('main')?.scrollTo({ top: 0 })
   }
 
   function avanzarDesdeDatos() {
     setIntentoAvanzar(true)
-    if (Object.keys(validarEvento(valores, eventosEnFecha)).length === 0) irAPaso(2)
+    if (Object.keys(validarEvento(valores, eventosEnFecha, true)).length === 0) irAPaso(2)
   }
 
   // Pasa al resumen solo si los servicios por hora caben en la duración del evento (RN-18)
@@ -117,7 +156,7 @@ export function NuevoEventoPage() {
         nombre_evento: valores.nombre.trim(),
         tipo_evento: valores.tipo,
         fecha_evento: valores.fecha,
-        hora_inicio: valores.horaInicio,
+        hora_inicio: horaInicio24(valores),
         duracion_horas: Number(valores.duracion),
         asistentes: Number(valores.asistentes),
         observaciones_generales: valores.observaciones.trim() || undefined,
@@ -152,9 +191,14 @@ export function NuevoEventoPage() {
           })),
         ],
       })
-      navigate(`/eventos?evento=${evento.id}`, {
-        state: { aviso: `Evento «${evento.nombre_evento}» registrado en planificación.` },
-      })
+      permitirNavegacionRef.current = true
+      const aviso = `Evento «${evento.nombre_evento}» registrado en planificación.`
+      if (desdeCalendario) {
+        const regreso: RegresoAlCalendario = { vista: vistaDeOrigen, fecha: valores.fecha, eventoId: evento.id, aviso }
+        navigate('/calendario', { state: regreso })
+      } else {
+        navigate(`/eventos?evento=${evento.id}`, { state: { aviso } })
+      }
     } catch (err) {
       setErrorServidor(err instanceof ApiError ? err.message : 'No fue posible registrar el evento. Intenta de nuevo.')
       setEnviando(false)
@@ -162,12 +206,19 @@ export function NuevoEventoPage() {
   }
 
   const { titulo, descripcion } = TITULOS[paso]
+  const origen = desdeCalendario
+    ? {
+        nombre: 'Calendario',
+        ruta: '/calendario',
+        estado: { vista: vistaDeOrigen, fecha: parametros.get('fecha') ?? undefined } satisfies RegresoAlCalendario,
+      }
+    : { nombre: 'Eventos', ruta: '/eventos', estado: undefined }
 
   return (
     <div className="flex flex-col gap-6">
       <nav aria-label="Ruta" className="flex gap-2 text-[13.5px] text-muted-foreground">
-        <Link to="/eventos" className="font-semibold text-primary hover:underline">
-          Eventos
+        <Link to={origen.ruta} state={origen.estado} className="font-semibold text-primary hover:underline">
+          {origen.nombre}
         </Link>
         <span aria-hidden="true">/</span>
         <span>Nuevo evento</span>
@@ -197,23 +248,25 @@ export function NuevoEventoPage() {
           onCambio={cambiarValor}
         />
       )}
-      {paso === 2 && (
-        <PasoRequerimientos
-          asistentes={asistentes.cantidad ?? 0}
-          duracionHoras={duracionNumero}
-          requerimientos={requerimientos}
-          onCambio={setRequerimientos}
-        />
+      {requerimientosVisitados && (
+        <div hidden={paso !== 2}>
+          <PasoRequerimientos
+            asistentes={asistentes.cantidad ?? 0}
+            duracionHoras={duracionNumero}
+            requerimientos={requerimientos}
+            onCambio={setRequerimientos}
+          />
+        </div>
       )}
       {paso === 3 && <PasoResumen valores={valores} requerimientos={requerimientos} onIrAPaso={irAPaso} />}
 
       <div className="flex items-center justify-between gap-4 border-t border-border pt-5">
         {paso === 1 ? (
-          <Link to="/eventos" className={buttonVariants({ variant: 'ghost' })}>
+          <Link to={origen.ruta} state={origen.estado} className={buttonVariants({ variant: 'ghost' })}>
             Cancelar
           </Link>
         ) : (
-          <Button variant="secondary" onClick={() => irAPaso(paso === 3 ? 2 : 1)} disabled={enviando}>
+          <Button variant="atras" onClick={() => irAPaso(paso === 3 ? 2 : 1)} disabled={enviando}>
             <ArrowLeft aria-hidden="true" />
             Atrás
           </Button>
@@ -226,7 +279,7 @@ export function NuevoEventoPage() {
             </span>
           )}
           {paso === 1 && (
-            <Button size="lg" onClick={avanzarDesdeDatos} disabled={asistentesFueraDeRango}>
+            <Button variant="siguiente" size="lg" onClick={avanzarDesdeDatos} disabled={asistentesFueraDeRango}>
               <span>
                 Siguiente<span className="hidden sm:inline">: Requerimientos</span>
               </span>
@@ -234,7 +287,7 @@ export function NuevoEventoPage() {
             </Button>
           )}
           {paso === 2 && (
-            <Button size="lg" onClick={irAlResumen}>
+            <Button variant="siguiente" size="lg" onClick={irAlResumen}>
               <span>
                 Siguiente<span className="hidden sm:inline">: Resumen</span>
               </span>
@@ -249,6 +302,48 @@ export function NuevoEventoPage() {
           )}
         </div>
       </div>
+
+      {blocker.state === 'blocked' && (
+        <Modal
+          etiqueta="Confirmar salida de la creación del evento"
+          onCerrar={() => blocker.reset?.()}
+          className="w-full max-w-md p-6"
+        >
+          <div className="flex flex-col gap-4">
+            <div className="flex items-start gap-3.5">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="size-5" />
+              </span>
+              <div className="flex flex-col gap-1.5">
+                <h2 className="text-base font-bold text-foreground">
+                  ¿Ya no deseas continuar con la creación del evento?
+                </h2>
+                <p className="text-sm text-subtle leading-relaxed">
+                  Estás en el proceso de creación de un evento. Si sales a otro apartado, los datos y requerimientos ingresados no se guardarán.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                variant="secondary"
+                onClick={() => blocker.reset?.()}
+              >
+                Continuar con el evento
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  permitirNavegacionRef.current = true
+                  blocker.proceed?.()
+                }}
+              >
+                Sí, salir
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

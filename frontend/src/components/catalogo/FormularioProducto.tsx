@@ -24,7 +24,7 @@ import {
   type TipoConsumo,
 } from '@/lib/catalogo'
 import { formatearMoneda, formatearNumero } from '@/lib/formato'
-import { BOTELLA_ML_MAX, GRAMOS_POR_PERSONA_MAX, PRECIO_MAX } from '@/lib/limites'
+import { BOTELLA_ML_MAX, GRAMOS_POR_PERSONA_MAX, PRECIO_MAX, PRECIO_MIN } from '@/lib/limites'
 import { esUnidadesPorPersonaValida, MENSAJE_UNIDADES_POR_PERSONA } from '@/lib/reglasBebidas'
 import { ApiError } from '@/services/api'
 import { catalogoService } from '@/services/catalogoService'
@@ -99,12 +99,10 @@ function validar(v: Valores): Errores {
     errores.porcion = erroresDeLimite(v).porcion
   }
 
-  // El precio es opcional: vacío = sin precio. Si se escribe, debe ser 0 o más.
-  if (v.precio.trim() !== '' && (!Number.isFinite(Number(v.precio)) || Number(v.precio) < 0)) {
-    errores.precio = 'El precio debe ser 0 o más.'
-  } else if (Number(v.precio) > PRECIO_MAX) {
-    errores.precio = erroresDeLimite(v).precio
-  }
+  // El precio es obligatorio y mayor que 0 (HU-43 · RF-50): sin él, el producto sumaría $0 en los eventos
+  if (v.precio.trim() === '') errores.precio = 'Indica el precio.'
+  else if (!Number.isFinite(Number(v.precio)) || Number(v.precio) < PRECIO_MIN) errores.precio = 'El precio debe ser mayor que 0.'
+  else if (Number(v.precio) > PRECIO_MAX) errores.precio = erroresDeLimite(v).precio
   return errores
 }
 
@@ -120,8 +118,8 @@ function valoresIniciales(producto: ProductoCatalogo | null): Valores {
     porcion: tipo === 'botella_compartida' ? '' : String(Number(producto.porcion_por_persona)),
     volumen: tipo === 'botella_compartida' ? String(Number(producto.volumen_botella_ml)) : '',
     tamano: tipo === 'botella_compartida' ? String(Number(producto.tamano_porcion_ml)) : '',
-    // Un precio en 0 es «sin precio»: el campo queda vacío
-    precio: Number(producto.precio_unitario) > 0 ? String(Number(producto.precio_unitario)) : '',
+    // Un precio en 0 es «sin precio» (productos de antes de que fuera obligatorio): el campo queda vacío y hay que escribirlo
+    precio:Number(producto.precio_unitario) > 0 ? String(Number(producto.precio_unitario)) : '',
   }
 }
 
@@ -161,7 +159,9 @@ export function FormularioProducto({ producto, onGuardado, onCancelar }: Formula
   }
 
   const tipo = valores.tipo
-  const completo = Object.keys(validar(valores)).length === 0
+  // Las cantidades se pueden calcular aunque todavía falte el precio; el costo, solo con un precio válido
+  const { precio: errorPrecio, ...erroresDeCantidad } = validar(valores)
+  const completo = Object.keys(erroresDeCantidad).length === 0
   // Vista previa: se arma un producto con lo escrito y se calcula como lo haría un evento
   const vistaPrevia =
     completo && valores.grupo && tipo
@@ -194,8 +194,7 @@ export function FormularioProducto({ producto, onGuardado, onCancelar }: Formula
       nombre: valores.nombre.trim(),
       clasificacion: valores.grupo,
       tipo_calculo: valores.tipo,
-      // Si se deja vacío no se envía y el backend lo guarda como 0 (sin precio)
-      ...(valores.precio.trim() !== '' && { precio_unitario: Number(valores.precio) }),
+      precio_unitario: Number(valores.precio),
       ...(valores.tipo === 'botella_compartida'
         ? { volumen_botella_ml: Number(valores.volumen), tamano_porcion_ml: Number(valores.tamano) }
         : { porcion_por_persona: Number(valores.porcion) }),
@@ -328,12 +327,11 @@ export function FormularioProducto({ producto, onGuardado, onCancelar }: Formula
           <FormField
             id="catalogo-precio"
             label={tipo ? ETIQUETA_PRECIO[tipo] : 'Precio'}
-            opcional
             error={errores.precio}
             hint={
               tipo === 'porcion_persona'
                 ? 'Los alimentos se compran por kilo, por eso el precio es por kg.'
-                : 'Si lo dejas vacío, el valor se escribe al registrar cada evento.'
+                : 'Con este valor se calcula el costo; al registrar un evento se puede ajustar.'
             }
           >
             <div className="relative">
@@ -363,7 +361,7 @@ export function FormularioProducto({ producto, onGuardado, onCancelar }: Formula
           >
             <Calculator aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             {vistaPrevia
-              ? `Con ${ASISTENTES_VISTA_PREVIA} asistentes: ${formatearNumero(vistaPrevia.conMargen)} ${vistaPrevia.unidad} (con margen del 10%)${Number(valores.precio) > 0 ? ` · ${formatearMoneda(vistaPrevia.costo)}` : ' · sin precio'}`
+              ? `Con ${ASISTENTES_VISTA_PREVIA} asistentes: ${formatearNumero(vistaPrevia.conMargen)} ${vistaPrevia.unidad} (con margen del 10%)${errorPrecio ? ' · escribe el precio para ver el costo' : ` · ${formatearMoneda(vistaPrevia.costo)}`}`
               : `Completa los datos para ver cuánto se calcularía con ${ASISTENTES_VISTA_PREVIA} asistentes.`}
           </div>
         </>

@@ -9,7 +9,7 @@
 const { MAXIMO_POR_CATEGORIA, formatearCantidad } = require('../config/limitesInventario');
 const {
   TIPOS_EVENTO, TIPOS_SERVICIO, ETIQUETA_SERVICIO, LIMITES,
-  HORAS_SERVICIO_MIN, HORAS_SERVICIO_MAX, MAXIMO_UNIDADES_POR_TIPO
+  HORAS_SERVICIO_MIN, HORAS_SERVICIO_MAX
 } = require('../config/reglasEvento');
 
 const rechazar = (res, detalle, error = 'Datos inválidos') => res.status(400).json({ error, detalle });
@@ -18,8 +18,12 @@ const esObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const esEnteroPositivo = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 2147483647;
 const hayValor = (v) => v !== undefined && v !== null;
 const sumarAnios = (iso, anios) => `${Number(iso.slice(0, 4)) + anios}${iso.slice(4)}`;
+// La fecha («AAAA-MM-DD») y la hora («HH:MM») de este momento en Colombia, sin importar la zona horaria del servidor
+const hoyEnColombia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+const horaEnColombia = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' });
 
-const validarCreacionEvento = (req, res, next) => {
+/** Reglas comunes a registrar y editar un evento. */
+const validarDatosEvento = (req, res, next) => {
   if (!esObjeto(req.body)) return rechazar(res, 'El cuerpo de la petición debe ser un objeto JSON.');
   const {
     nombre_evento, fecha_evento, tipo_evento, duracion_horas, asistentes, observaciones_generales, hora_inicio,
@@ -48,7 +52,7 @@ const validarCreacionEvento = (req, res, next) => {
     return rechazar(res, 'La fecha del evento debe ser un día real con el formato AAAA-MM-DD.');
   }
   // La fecha debe ser hoy o posterior (RF-02, RN-14) y no pasar de 5 años adelante
-  const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }); // 'AAAA-MM-DD'
+  const hoy = hoyEnColombia();
   if (fecha_evento < hoy) {
     return rechazar(res, 'La fecha del evento debe ser el día actual o posterior.', 'Regla de negocio no cumplida (RN-14 / RF-02)');
   }
@@ -68,13 +72,23 @@ const validarCreacionEvento = (req, res, next) => {
     return rechazar(res, 'La duración en horas debe estar entre 3 y 8 horas.', 'Duración inválida');
   }
 
-  // Hora de inicio (HU-28): opcional en la API, «HH:MM» de 00:00 a 23:59. Con ella se sabe si dos eventos se cruzan.
-  if (hayValor(hora_inicio) && (typeof hora_inicio !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora_inicio))) {
-    return rechazar(res, 'La hora de inicio debe tener el formato HH:MM (de 00:00 a 23:59).', 'Hora de inicio inválida');
+  // Hora de inicio (HU-28, HU-52): opcional en la API («HH:MM» de 00:00 a 23:59). Con ella se sabe si dos eventos se cruzan.
+  // RN-23 / RF-61: solo se aceptan eventos que inicien entre las 8:00 a. m. (08:00) y las 9:00 p. m. (21:00).
+  if (hayValor(hora_inicio)) {
+    if (typeof hora_inicio !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora_inicio)) {
+      return rechazar(res, 'La hora de inicio debe tener el formato HH:MM (de 00:00 a 23:59).', 'Hora de inicio inválida');
+    }
+    if (hora_inicio < LIMITES.horaInicioMin || hora_inicio > LIMITES.horaInicioMax) {
+      return rechazar(
+        res,
+        'La hora de inicio debe estar entre las 8:00 a. m. y las 9:00 p. m. (08:00 a 21:00).',
+        'Regla de negocio no cumplida (RN-23 / RF-61)'
+      );
+    }
   }
 
   if (hayValor(observaciones_generales) &&
-      (typeof observaciones_generales !== 'string' || observaciones_generales.length > LIMITES.observacionesMax)) {
+    (typeof observaciones_generales !== 'string' || observaciones_generales.length > LIMITES.observacionesMax)) {
     return rechazar(res, `Las observaciones deben ser texto de máximo ${formatearCantidad(LIMITES.observacionesMax)} caracteres.`);
   }
 
@@ -152,6 +166,13 @@ const validarCreacionEvento = (req, res, next) => {
           if (typeof horas !== 'number' || !Number.isFinite(horas) || horas <= 0 || !Number.isInteger(horas * 2)) {
             return rechazar(res, `Las horas del servicio «${etiqueta}» deben ser un número mayor a 0, en horas completas o medias horas.`, 'Regla de negocio no cumplida (RN-18)');
           }
+          if (horas < HORAS_SERVICIO_MIN) {
+            return rechazar(
+              res,
+              `Las horas del servicio «${etiqueta}» deben ser de al menos ${HORAS_SERVICIO_MIN} hora; se pidieron ${horas}.`,
+              'Regla de negocio no cumplida (RN-18)'
+            );
+          }
           if (horas > duracion) {
             return rechazar(
               res,
@@ -159,26 +180,18 @@ const validarCreacionEvento = (req, res, next) => {
               'Regla de negocio no cumplida (RN-18)'
             );
           }
-          // COR-06: de 1 a 5 horas por servicio, aunque el evento dure más
-          if (horas < HORAS_SERVICIO_MIN || horas > HORAS_SERVICIO_MAX) {
-            return rechazar(
-              res,
-              `Las horas del servicio «${etiqueta}» deben estar entre ${HORAS_SERVICIO_MIN} y ${HORAS_SERVICIO_MAX}; se pidieron ${horas}.`,
-              'Regla de negocio no cumplida (COR-06)'
-            );
-          }
         }
         unidadesPorTipo[s.tipo] = (unidadesPorTipo[s.tipo] || 0) + cantidad;
       }
     }
-    // COR-06: tope de unidades por tipo de servicio en todo el evento (sumando sus líneas)
+    // RN-18 (COR-06): las unidades de un mismo tipo, sumando sus líneas, tampoco pasan del máximo
+    const maximo = LIMITES.unidadesServicioMax;
     for (const [tipo, total] of Object.entries(unidadesPorTipo)) {
-      const maximo = MAXIMO_UNIDADES_POR_TIPO[tipo];
       if (total > maximo) {
         return rechazar(
           res,
-          `Un evento admite máximo ${maximo} ${maximo === 1 ? 'unidad' : 'unidades'} del servicio «${ETIQUETA_SERVICIO[tipo]}» en total; se pidieron ${total}.`,
-          'Regla de negocio no cumplida (COR-06)'
+          `Un evento admite máximo ${maximo} unidades del servicio «${ETIQUETA_SERVICIO[tipo]}» en total; se pidieron ${total}.`,
+          'Regla de negocio no cumplida (RN-18)'
         );
       }
     }
@@ -187,4 +200,28 @@ const validarCreacionEvento = (req, res, next) => {
   next();
 };
 
-module.exports = { validarCreacionEvento };
+/**
+ * Registrar: además de las reglas comunes, un evento para hoy no puede empezar a una hora que ya pasó (RN-14). Al editar no se
+ * exige, para que un evento de hoy que ya empezó se pueda seguir corrigiendo.
+ */
+const validarCreacionEvento = (req, res, next) => validarDatosEvento(req, res, () => {
+  const { fecha_evento, hora_inicio } = req.body;
+  if (hayValor(hora_inicio) && fecha_evento === hoyEnColombia() && hora_inicio < horaEnColombia()) {
+    return rechazar(
+      res,
+      'La hora de inicio ya pasó: para un evento de hoy elige una hora posterior a la actual.',
+      'Regla de negocio no cumplida (RN-14 / RF-02)'
+    );
+  }
+  return next();
+});
+
+const validarEdicionEvento = (req, res, next) => {
+  const id = Number(req.params?.id);
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) {
+    return rechazar(res, 'El identificador del evento no es válido.');
+  }
+  return validarDatosEvento(req, res, next);
+};
+
+module.exports = { validarCreacionEvento, validarEdicionEvento };

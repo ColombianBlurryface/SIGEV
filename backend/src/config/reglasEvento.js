@@ -16,19 +16,60 @@ const ETIQUETA_SERVICIO = {
 };
 const TIPOS_SERVICIO = Object.keys(ETIQUETA_SERVICIO);
 
-// RN-18 (RF-06): cada servicio admite de 1 a 5 unidades (no hay «DJ ilimitados») y sus horas no pueden superar la
-// duración del evento (no hay 300 horas de DJ en un evento de 3). Las horas van de media en media hora.
-// COR-06: además, las horas de un servicio van de 1 a 5 (nadie contrata 8 horas seguidas de DJ) y cada tipo de
-// servicio tiene un tope de unidades POR EVENTO, sumando todas sus líneas (3 DJs, no 6 líneas de 5 DJs).
+// RN-18 (RF-06): cada servicio admite de 1 a 5 unidades (LIMITES) y sus horas no pueden superar la duración del evento
+// (de 3 a 8 horas). Las horas van de media en media hora. Las unidades se cuentan por tipo de servicio en todo el evento,
+// sumando sus líneas (COR-06, DEF-04): no caben seis líneas de un DJ.
 const HORAS_SERVICIO_MIN = 1;
-const HORAS_SERVICIO_MAX = 5;
-const MAXIMO_UNIDADES_POR_TIPO = {
-  dj: 3,
-  musica_en_vivo: 3,
-  sonido: 2,
-  iluminacion: 2,
-  entretenimiento: 3,
-  otro: 5
+const HORAS_SERVICIO_MAX = 8;
+
+// Estados posibles de un evento (RF-58 · HU-51)
+const ESTADOS_EVENTO = ['planificacion', 'confirmado', 'realizado', 'cancelado'];
+
+const ETIQUETAS_ESTADO = {
+  planificacion: 'Planificación',
+  confirmado: 'Confirmado',
+  realizado: 'Realizado',
+  cancelado: 'Cancelado'
+};
+
+/**
+ * Normaliza cualquier texto de estado a su código canónico en minúsculas.
+ * Acepta 'planificacion', 'Planificación', 'confirmado', 'Confirmado', etc.
+ */
+const normalizarEstadoEvento = (valor) => {
+  if (typeof valor !== 'string') return null;
+  const limpio = valor.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (limpio === 'planificacion') return 'planificacion';
+  if (limpio === 'confirmado') return 'confirmado';
+  if (limpio === 'realizado') return 'realizado';
+  if (limpio === 'cancelado') return 'cancelado';
+  return null;
+};
+
+/**
+ * Valida la transición entre estados de un evento según las reglas de RF-58 (HU-51):
+ * - Un evento Cancelado puede volver a Planificación.
+ * - Un evento Realizado ya no puede cambiar a ningún otro estado.
+ */
+const validarTransicionEstado = (estadoActual, nuevoEstado) => {
+  if (estadoActual === nuevoEstado) {
+    return { valido: true };
+  }
+  if (estadoActual === 'realizado') {
+    return {
+      valido: false,
+      error: 'Regla de negocio no cumplida (RF-58)',
+      detalle: 'Un evento en estado Realizado ya no puede cambiar a ningún otro estado.'
+    };
+  }
+  if (estadoActual === 'cancelado' && nuevoEstado !== 'planificacion') {
+    return {
+      valido: false,
+      error: 'Regla de negocio no cumplida (RF-58)',
+      detalle: 'Un evento cancelado solo puede volver al estado de Planificación.'
+    };
+  }
+  return { valido: true };
 };
 
 const LIMITES = {
@@ -41,10 +82,13 @@ const LIMITES = {
   unidadesServicioMax: 5,
   productosMax: 100,           // líneas de alimentos y bebidas por evento
   serviciosMax: 100,           // líneas de mobiliario y servicios por evento
-  gramosPorPersonaMax: 1000    // un alimento no pasa de 1 kg por persona
+  gramosPorPersonaMax: 1000,   // un alimento no pasa de 1 kg por persona
+  horaInicioMin: '08:00',      // RN-23 / RF-61: inicio entre 8:00 a. m. y 9:00 p. m.
+  horaInicioMax: '21:00'
 };
 
 module.exports = {
   TIPOS_EVENTO, TIPOS_SERVICIO, ETIQUETA_SERVICIO, LIMITES,
-  HORAS_SERVICIO_MIN, HORAS_SERVICIO_MAX, MAXIMO_UNIDADES_POR_TIPO
+  HORAS_SERVICIO_MIN, HORAS_SERVICIO_MAX,
+  ESTADOS_EVENTO, ETIQUETAS_ESTADO, normalizarEstadoEvento, validarTransicionEstado
 };

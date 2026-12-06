@@ -69,8 +69,8 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 🤖👀 **El campo de horas no se rellena solo:** al elegir un servicio queda vacío (solo muestra «Máx. N» como guía) y hay que escribir las horas; si se deja vacío, «Indica las horas del servicio».
 - [ ] 🤖👀 **Las horas no pueden superar la duración del evento.** En un evento de 5 h: 6 y 300 se rechazan con «no pueden superar la duración del evento (5 h)»; 5 pasa; 3,5 pasa; 3,25 no.
 - [ ] 🤖👀 **Si reduces la duración después de agregar un servicio:** Atrás → cambia la duración a 3 → sale una alerta amarilla «La duración no alcanza para los servicios agregados»; en el paso 2 hay otra alerta y *Siguiente: Resumen* no avanza («No se puede continuar»). Quitando el servicio, ya avanza.
-- [ ] 🤖👀 **COR-06 · Horas de 1 a 5:** en un evento de 8 h, un servicio de 6 h o de 0,5 h se rechaza («Las horas de un servicio van de 1 a 5»); 1, 1,5 y 5 pasan. El formulario propone 5 h (no 8).
-- [ ] 🤖👀 **COR-06 · Tope de unidades por tipo en todo el evento:** DJ 3, música en vivo 3, entretenimiento 3, sonido 2, iluminación 2, otro 5. Probar: 4 DJs en una línea → «Un evento admite máximo 3 de «DJ»»; 2 + 2 DJs en dos líneas → la segunda dice «solo puedes agregar 1 más»; con los 3 ya agregados → «Ya agregaste el máximo». La API rechaza seis líneas de un DJ (el caso de la captura del PO).
+- [ ] 🤖👀 **RN-18 / HU-48 · Horas de 1 h hasta la duración del evento (ya no hay tope de 5 h):** en un evento de 8 h, 9 h se rechaza («Las horas no pueden superar la duración del evento (8 h)») y 0,5 h también («deben ser de al menos 1 hora»); 1, 1,5, 5, 6 y 8 pasan. En un evento de **3 h**, 5 h se rechaza y 3 h pasa, tanto al **registrar** como al **editar** el evento. El campo de horas solo aparece con la modalidad «Por hora» y no se rellena solo.
+- [ ] 🤖👀 **DEF-04 · De 1 a 5 unidades por tipo en todo el evento:** todos los tipos (DJ, música en vivo, sonido, iluminación, entretenimiento y otro) admiten 5, sumando sus líneas. Probar: 6 en una línea → «Las unidades deben ser un número entero de 1 a 5»; 3 DJs y luego 3 → «solo puedes agregar 2 más»; con 5 ya agregados → «Ya agregaste el máximo». La API rechaza seis líneas de un DJ (COR-06).
 - [ ] 🤖 El tipo de servicio inventado y la descripción en blanco se rechazan.
 - [ ] 👀 El resumen y el detalle del evento muestran «2 und · 4 horas».
 
@@ -211,7 +211,7 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 
 > Requiere la tabla `personal` (SQL en `docs/sql-hu-26-personal.sql` para QA y producción).
 
-- [ ] 🤖👀 **Menú → «Personal»** abre la pantalla con el formulario «Registrar mesero» (nombre completo y datos de contacto) y el listado de meseros.
+- [ ] 🤖👀 **Menú → «Personal»** abre la pantalla con el formulario «Registrar personal» (rol, nombre completo y datos de contacto) y el listado del personal.
 - [ ] 🤖👀 **Escenario 1:** «Carlos Rodríguez» con contacto «3001234567» queda registrado («quedó registrado como mesero»), aparece en el listado con su contacto y el formulario se limpia. La API responde 201 con el id, rol `mesero` y activo.
 - [ ] 🤖 **Escenario 2:** el listado (`GET /api/personal`) devuelve un arreglo con nombre y contacto de los meseros registrados, solo los activos y ordenados por nombre.
 - [ ] 🤖👀 **Escenario 3:** sin contacto no se registra: en pantalla «El contacto es obligatorio» junto al campo; por la API, 400 diciendo que el contacto es obligatorio.
@@ -223,10 +223,157 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 ### HU-27 · Eliminar meseros (RF-34)
 
 - [ ] 🤖👀 **Escenario 1:** en «Personal», cada mesero tiene un botón de papelera («Eliminar a …»). Al pulsarlo pide confirmación en la misma fila; «Cancelar» no elimina nada y «Sí, eliminar» lo quita del listado, avisa («… fue eliminado y ya no aparece en el listado») y actualiza el conteo. La API responde **204** sin cuerpo.
-- [ ] 🤖 **Escenario 2:** eliminar un mesero que no existe (o que ya se eliminó) da **404** con «El mesero con ID … no existe o ya fue eliminado». En pantalla, si otra persona ya lo eliminó, avisa «ya no existe o ya había sido eliminado» y actualiza el listado, sin error.
+- [ ] 🤖 **Escenario 2:** eliminar un mesero que no existe (o que ya se eliminó) da **404** con «El registro de personal con ID … no existe o ya fue eliminado». En pantalla, si otra persona ya lo eliminó, avisa «ya no existe o ya había sido eliminado» y actualiza el listado, sin error.
 - [ ] 🤖👀 **Escenario 3 · no se modifica:** no hay ningún botón o enlace para editar a un mesero. Por la API, `PUT` y `PATCH` sobre `/api/personal/:id` dan **405** (cabecera `Allow: DELETE`) y no cambian nada.
 - [ ] 🤖 **Borrado lógico:** el eliminado deja de listarse pero se puede volver a registrar con los mismos datos (así se corrige un error). Un id inválido (`abc`, `0`, `-1`, `1.5`, gigante) da 400; sin sesión, 401. 10 eliminaciones simultáneas del mismo mesero: un 204 y nueve 404, ninguna 500.
 
+
+### HU-55 · Registrar y eliminar cocineros (RF-62)
+
+> **Sin SQL nuevo:** la tabla `personal` de HU-26 ya admite el rol `cocinero`.
+
+- [ ] 🤖👀 **Pantalla de todo el personal:** el formulario y su botón dicen «Registrar personal», y el subtítulo indica el total y cuántos hay de cada rol (por ejemplo «10 personas registradas: 7 meseros y 3 cocineros», en singular cuando hay uno).
+- [ ] 🤖👀 **Elegir el rol:** al agregar se elige entre **Mesero** y **Cocinero** (empieza en Mesero y se conserva para registrar a varios seguidos). Hay **una sola lista** y cada registro muestra la etiqueta de su rol, también en celular.
+- [ ] 🤖👀 **Mismas validaciones que un mesero:** nombre obligatorio y solo letras; un contacto (teléfono de 7 dígitos o más, o correo) de máximo 15 caracteres.
+- [ ] 🤖👀 **Filtros:** debajo del buscador, «Todos», «Mesero» y «Cocinero» con su cantidad; filtran la lista y se combinan con el buscador (las cantidades no cambian al buscar).
+- [ ] 🤖👀 **Repetidos:** el mismo cocinero activo (mismo nombre y contacto) se rechaza con «Ya hay un cocinero activo con ese nombre y ese contacto».
+- [ ] 🤖👀 **Eliminar:** un cocinero se elimina con confirmación, igual que un mesero; **no hay opción de modificar** sus datos (`PUT`/`PATCH` dan 405). Se puede volver a registrar.
+- [ ] 🤖 Un cocinero **no** aparece al asignar meseros a un evento y la API rechaza asignarlo como mesero.
+- [ ] 👀 La misma persona (mismo nombre y contacto) **sí** puede estar como mesero y como cocinero a la vez: la regla de repetidos es por rol. Confirmar con el PO si está bien.
+- [ ] 👀 Probado primero en QA y después en producción.
+
+
+### HU-56 · Asignar cocineros a un evento y gestionar su estado (RF-63, RN-05, RN-21)
+
+> **Sin SQL nuevo:** usa las tablas `personal` y `evento_personal` que ya existen.
+
+- [ ] 🤖👀 **Dos bloques:** en el evento, pestaña **Personal**, los meseros y los cocineros se asignan por separado, cada uno con su cantidad requerida (1 mesero por cada 20 asistentes; 2 cocineros por cada 25).
+- [ ] 🤖👀 **Asignar:** «Asignar cocineros» abre la lista de cocineros registrados; con 100 asistentes se pueden marcar hasta 8 y al llegar al número las demás casillas se bloquean. «Guardar asignación» muestra «Asignación guardada: 3 de 8 cocineros». Por la API, 9 dan 400.
+- [ ] 🤖👀 **Faltantes:** si faltan, el bloque lo dice («Faltan 5», «Alerta de personal: Faltan 5 cocineros…»), igual que con los meseros.
+- [ ] 🤖👀 **Cruces:** un cocinero ocupado en otro evento que se cruza sale bloqueado («Ocupado en «Evento» (12:00 – 16:00)»); por la API, 409. Si un evento termina justo cuando empieza el otro, sí se puede.
+- [ ] 🤖👀 **Estados:** cada cocinero asignado está *por confirmar* (al asignarlo), *confirmado* o *no puede*, y se cambia desde el selector junto a su nombre.
+- [ ] 🤖👀 **«No puede»:** quien está en «no puede» queda no disponible para todos los eventos de ese día (a cualquier hora); en otros días sigue disponible.
+- [ ] 🤖 **Balance y desviaciones:** el balance logístico muestra como disponibles los cocineros **confirmados** (con 8 confirmados de 8 queda «Listo»); la alerta de desviaciones (HU-25) cuenta los asignados que no estén en «no puede», igual que con los meseros.
+- [ ] 🤖 **Guardar un rol no toca el otro:** guardar los meseros no quita a los cocineros, ni al revés (antes de esta historia, guardar meseros borraba cualquier otra asignación del evento).
+- [ ] 🤖👀 **Celular:** en el encabezado de la ventana del evento el nombre se lee en horizontal, la X queda visible y las acciones van debajo.
+- [ ] 👀 La misma persona registrada como mesero y como cocinero son dos registros distintos: el sistema no detecta que se cruzan entre sí. Confirmar con el PO.
+- [ ] 👀 La alerta de desviaciones cuenta también a los «por confirmar» (así funciona con los meseros desde HU-25). Confirmar con el PO si para esta historia deben contar solo los confirmados.
+- [ ] 👀 Probado primero en QA y después en producción.
+
+
+### HU-57 · Consultar lista de cocineros programados (RF-64, RF-38)
+
+> **Sin SQL nuevo.**
+
+- [ ] 🤖👀 **Lista con estado:** en el evento, pestaña **Personal**, «Cocineros asignados» muestra por cada cocinero su nombre, su contacto y su estado. Sin cocineros dice «Todavía no hay cocineros asignados a este evento». En un evento realizado o cancelado la lista se ve, sin poder cambiar estados.
+- [ ] 🤖👀 **Bloques separados:** los meseros y los cocineros salen cada uno en su bloque, sin mezclarse.
+- [ ] 🤖 **API:** `GET /api/eventos/:id/staff/cooks` da 200 con `event_id`, `total_assigned` y `staff_checklist` (`staff_id`, `full_name`, `contact_info`, `assignment_status`); evento sin cocineros, lista vacía; inexistente 404; id inválido 400; sin sesión 401.
+- [ ] 🤖 **Sin historial:** un cocinero quitado del evento ya no aparece (y si se vuelve a asignar entra «por confirmar»); eliminarlo del personal borra sus asignaciones de todos los eventos.
+- [ ] 👀 Probado primero en QA y después en producción.
+
+### HU-36 · Consultar eventos en calendario (RF-45)
+
+> **Sin SQL.**
+
+- [ ] 🤖👀 **Menú y fecha:** «Calendario» en el menú; cada evento registrado aparece en su fecha, en las vistas de Mes, Semana, Día y Agenda.
+- [ ] 🤖👀 **Ficha:** al tocar un evento salen su horario, tipo y asistentes; «Ver detalle» abre la ventana del evento y al cerrarla se sigue en el calendario.
+- [ ] 🤖👀 **Estados:** el color es el mismo de Eventos; los cancelados se ven solo con «Mostrar cancelados»; el filtro de estado deja solo los de ese estado.
+- [ ] 🤖👀 **Cupo:** un día con 3 eventos activos dice «Lleno» y no ofrece crear otro; un día pasado tampoco.
+- [ ] 🤖👀 **Crear desde el calendario:** tocar un espacio libre ofrece «Nuevo evento» con la fecha (y la hora en Semana y Día) puestas; al guardar o cancelar se vuelve al calendario.
+- [ ] 👀 **Buscador y resumen:** el buscador salta a la fecha del evento y lo resalta; las tarjetas muestran eventos, asistentes y días llenos del mes.
+- [ ] 👀 **Aspecto:** revisar en modo claro y oscuro, y en el celular (mes con puntos y la lista del día debajo).
+- [ ] 🤖 **API:** `GET /api/v1/events/calendar?start_date=AAAA-MM-DD&end_date=AAAA-MM-DD` devuelve solo los eventos del rango (`id`, `title`, `start`, `end`, `status`, `event_type`, `guest_count`, `duration_hours`, `all_day`), con la hora de Colombia (`-05:00`); un rango sin eventos da `[]`.
+- [ ] 🤖 **API, errores:** sin fechas, con fechas que no existen o con la inicial después de la final responde 400; sin sesión, 401.
+- [ ] 🤖 **Carga:** el calendario pide solo las fechas del mes que se ve; la lista completa, solo al buscar o ver un detalle.
+- [ ] 👀 Probado primero en QA y después en producción.
+
+### HU-37 · Información del evento desde el calendario (RF-46)
+
+> **Sin SQL.** Necesita la HU-36 (calendario).
+
+- [ ] 🤖👀 **Ficha:** en **Calendario**, al tocar un evento salen su tipo, sus asistentes y el estado de su balance logístico.
+- [ ] 🤖👀 **Con faltantes:** dice «Faltan N de M recursos» con la barra de avance, y el número coincide con la ventana del balance.
+- [ ] 🤖👀 **Completo:** con todos los recursos disponibles dice «Todo cubierto» (100 %).
+- [ ] 🤖👀 **Sin configurar:** un evento sin alimentos, bebidas, mobiliario, servicios ni personal asignado lo dice. Un evento que solo tiene servicios contratados ya cuenta como configurado.
+- [ ] 🤖👀 **Cancelado:** dice «No aplica» y no ofrece «Ver balance».
+- [ ] 🤖👀 **Accesos:** «Ver balance» abre el balance (si faltan recursos, filtrado en «Solo faltantes») y «Ver detalle» abre la ventana del evento.
+- [ ] 🤖 **API:** `GET /api/eventos/:id/summary` responde tipo, asistentes y `logistics_status`; un evento inexistente o un id incorrecto da 404 y sin sesión 401.
+- [ ] 👀 En el celular la ficha sube desde abajo y se lee completa, en modo claro y oscuro.
+- [ ] 👀 Probado primero en QA y después en producción.
+
+### Corrección HU-20 / HU-15 · Costo de los alimentos en gramos
+
+> **SQL de datos** ([`docs/sql-hu-20-costo-gramos.sql`](../docs/sql-hu-20-costo-gramos.sql)): va **después** de desplegar el código y arregla los costos ya guardados.
+
+- [ ] 🤖 **Menos de 1 kg:** con un alimento a $12.000/kg, 1 g × 100 asistentes → 110 g y **$1.320**; 5 g × 120 → 660 g y $7.920; 8 g × 120 → 1.056 g y $12.672.
+- [ ] 🤖 **Límite de 1 kg:** 10 g × 100 asistentes → 1,1 kg y $13.200.
+- [ ] 🤖 **Cantidades grandes, igual que antes:** 200 g × 120 asistentes a $54.000/kg → 26,4 kg y $1.425.600.
+- [ ] 🤖👀 **Total y pantalla:** la vista previa, el detalle (pestañas «Alimentos y bebidas» y «Costo») y el total del evento muestran el valor corregido, y editar y guardar el evento no lo cambia.
+- [ ] 👀 Después de correr el SQL, el evento «QA-HU50 Evento editado» muestra $451.320 de costo total.
+- [ ] 👀 Probado primero en QA y después en producción.
+
+### Corrección · No registrar eventos para hoy a una hora que ya pasó (RN-14)
+
+> **Sin SQL.** Editar un evento de hoy que ya empezó sigue permitido.
+
+- [ ] 🤖👀 **Formulario:** con la fecha de hoy y una hora pasada sale «Esa hora ya pasó» junto a la hora y no avanza.
+- [ ] 🤖 **API:** `POST /api/eventos` para hoy con una hora pasada responde 400.
+- [ ] 👀 **Calendario:** hoy, tocar una hora pasada explica por qué no se puede crear; después de las 9:00 p. m. el día de hoy ya no ofrece crear.
+- [ ] 👀 Probado primero en QA y después en producción.
+
+### Corrección HU-43 · Precio obligatorio en el catálogo (RF-50)
+
+> **Sin SQL.** Los productos que ya estaban sin precio siguen así hasta que alguien lo escriba: `SELECT nombre, clasificacion FROM catalogo_productos WHERE categoria_inventario IS NULL AND activo AND precio_unitario = 0 ORDER BY 2, 1;`
+
+- [ ] 🤖👀 **Obligatorio al crear:** en alimentos, bebidas generales y bar de coctelería, sin precio aparece «Indica el precio.» junto al campo y no se guarda. El campo ya no dice «(opcional)».
+- [ ] 🤖👀 **Obligatorio al editar:** borrar el precio de un producto muestra el mensaje y no guarda el cambio.
+- [ ] 🤖👀 **0 se rechaza:** muestra «El precio debe ser mayor que 0.» y no se guarda.
+- [ ] 🤖 **API:** `POST` y `PUT /api/catalogo` sin precio, con `0`, negativo o con texto responden 400 y no guardan.
+- [ ] 👀 Los productos activos que quedaron sin precio (la consulta de arriba; en QA, «QA-Producto sin precio») reciben su precio o se desactivan. Desactivar y activar no pide precio.
+- [ ] 👀 Probado primero en QA y después en producción.
+
+### HU-38 y HU-39 · Servicios opcionales (RF-06, RF-47, RF-48)
+
+> **Sin SQL.** Cambia el balance de la HU-31: los servicios dejan de aparecer en él.
+
+- [ ] 🤖👀 **Registrar y consultar (HU-38):** agregar DJ, música en vivo y entretenimiento a un evento; se ven en la pestaña **Servicios** de su detalle, y al editar se pueden agregar más.
+- [ ] 🤖👀 **Suman al costo (HU-48):** su valor aparece en el desglose y en el costo total estimado.
+- [ ] 🤖 **Solo servicios (HU-39):** un evento que solo tiene un DJ no genera en el balance alimentos, bebidas, mobiliario ni recursos de servicio; el personal sale únicamente de los asistentes.
+- [ ] 🤖👀 **Balance intacto (HU-39):** a un evento con comida y mobiliario se le agrega «Música en vivo»: el balance (recursos, cantidades, estados y porcentaje) queda exactamente igual.
+- [ ] 🤖👀 **Sin categoría «Servicios»:** la ventana del balance ya no tiene esa categoría ni muestra los servicios.
+- [ ] 👀 Los servicios ya no se pueden marcar como «Listo» ni tener fecha límite en el balance (lo que se hubiera puesto antes se borra al abrirlo). Avisar a Jhon (HU-31).
+- [ ] 👀 Probado primero en QA y después en producción.
+
+### Mejora · Distinguir las pestañas de requerimientos y los botones de navegación
+
+> **Sin SQL.** Solo cambia la apariencia de las pestañas y selectores y de los botones «Atrás» y «Siguiente».
+
+- [ ] 🤖👀 **Pestaña abierta:** tiene fondo y línea del color de su apartado (alimentos, bebidas, mobiliario, servicios) y se distingue de las otras tres.
+- [ ] 🤖👀 **Llenas y vacías:** cada pestaña dice «Sin agregar» o cuántos ítems tiene, con un chulo verde; las vacías se ven en gris. Al agregar o quitar, cambia al momento.
+- [ ] 🤖👀 **Botones:** «Siguiente» (relleno) y «Atrás» (con borde) son verde azulado, distinto del azul de «Agregar» y «Guardar».
+- [ ] 🤖👀 **Detalle del evento:** la pestaña abierta se pinta; Mobiliario, Servicios y Alimentos y bebidas muestran cuántos ítems tienen y, si no tienen, se ven apagadas.
+- [ ] 🤖👀 **Selectores:** en Inventario (acción y propiedad), Bebidas (tipo y forma de consumo) y el balance (Todos / Solo faltantes) la opción elegida queda rellena.
+- [ ] 🤖👀 **Tablas angostas:** a 1280 y 1024 px, en Inventario se leen los nombres (también al editar la cantidad) y en la tabla de bebidas del evento no se montan los encabezados.
+- [ ] 👀 Revisar en modo claro, en modo oscuro y en el celular (las pestañas quedan de a dos por fila).
+- [ ] 👀 Probado primero en QA y después en producción.
+
+### Mejora · Editar lo ya agregado al evento
+
+- [ ] 🤖👀 **Lápiz en cada línea:** en crear y en editar evento, cada alimento, bebida, mobiliario y servicio agregado se edita en la misma fila, con «Guardar» y «Cancelar» (Esc también cancela).
+- [ ] 🤖 **Qué se edita:** porción y componentes; unidades por persona y valor (en la compartida, solo el valor); cantidad y notas o descripción del mobiliario; descripción, modalidad, tarifa, unidades, horas y notas del servicio. Para cambiar de producto o de tipo de servicio se quita y se agrega.
+- [ ] 🤖 **Mismas validaciones que al agregar:** 1 a 1.000 g, 1 a 10 unidades por persona, máximo 2.000 por línea de mobiliario, tarifa mayor que 0, 1 a 5 unidades por tipo de servicio (sin contar dos veces la línea que se edita) y horas dentro de la duración.
+- [ ] 🤖 **Recálculo:** al guardar el evento, cantidades y costos salen con los valores nuevos, sin líneas duplicadas.
+
+### DEF-03 · Conservar lo escrito en el formulario de servicios (HU-05, RF-06)
+
+> **Sin SQL.**
+
+- [ ] 🤖👀 **Otro apartado:** llenar el formulario de servicios sin agregarlo, ir a otro apartado y volver: los datos siguen. Igual en Alimentos, Bebidas y Mobiliario.
+- [ ] 🤖👀 **Otro paso:** ir al paso 1 o al paso 3 y volver: lo escrito sigue y se abre el mismo apartado.
+- [ ] 🤖👀 **Agregar:** al pulsar «Agregar», el servicio entra a la lista y el formulario se limpia.
+- [ ] 🤖 **No se guarda:** un servicio escrito pero no agregado no queda en el evento guardado.
+- [ ] 🤖👀 **Al editar (HU-50):** funciona igual.
+- [ ] 👀 Probado primero en QA y después en producción.
 
 ### HU-28 · Asignar meseros a un evento (RF-35)
 
@@ -238,7 +385,12 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 🤖👀 **Sincronización completa:** «Cambiar asignación» precarga los asignados; desmarcar uno y guardar lo quita; «Cancelar» no cambia nada; dejar todo desmarcado los quita a todos.
 - [ ] 🤖👀 **Tope:** no se pueden marcar más meseros que los requeridos (1 por cada 20 asistentes; 40 asistentes → 2). Al llegar al número, las demás casillas se bloquean («ya no puedes marcar más») y se liberan al desmarcar. Por la API, enviar más da 400.
 - [ ] 🤖👀 **Cruces de horario:** un mesero ocupado en otro evento que se cruza (mismo día y horas que se pisan) sale bloqueado con «Ocupado en «Evento» (18:00 – 22:00)»; por la API, 409. **Si un evento termina justo cuando empieza el otro (18:00–22:00 y 22:00–02:00), sí se puede.** También se bloquean el mismo horario, un evento dentro de otro, empezar un minuto antes de que termine, y un evento de madrugada del día siguiente a uno que cruza la medianoche. Otro día o en la mañana, no. Un evento sin hora de inicio ocupa todo el día.
-- [ ] 🤖👀 **Hora de inicio del evento:** el registro (paso 1) exige «Hora de inicio» («Indica la hora de inicio»), la vista previa y el resumen muestran el horario («18:00 – 23:00») y el detalle del evento también. Por la API es opcional y solo acepta `HH:MM` (25:61, 18, 6:00 o texto dan 400).
+- [ ] 🤖👀 **Hora de inicio del evento:** el registro (paso 1) exige «Hora de inicio» («Elige la hora de inicio»), la vista previa y el resumen muestran el horario («18:00 – 23:00») y el detalle del evento también. Por la API es opcional y solo acepta `HH:MM` en 24 horas (25:61, 18, 6:00 o texto dan 400).
+- [ ] 🤖👀 **Elegir la hora con una rueda (HU-52 · RF-59, HU-54 · RF-61):** en «Hora de inicio» (al registrar y al editar un evento) el campo no se escribe: al tocarlo se abre una rueda de hora, minutos (de 15 en 15) y a. m./p. m. Vacío dice «Elige la hora» y no deja pasar al paso 2.
+- [ ] 🤖👀 **Solo el horario permitido:** de 8:00 a. m. a 9:00 p. m.; a. m. ofrece de 8 a 11 y p. m. de 12 a 9; a las 9 p. m. solo «00». Un evento guardado antes con otros minutos (7:20) los conserva.
+- [ ] 🤖👀 **Listo y Cancelar:** la hora cambia solo con «Listo» (o Enter); «Cancelar», Esc o tocar fuera la dejan como estaba. Se puede deslizar, tocar un número o usar las flechas del teclado.
+- [ ] 🤖 **Mediodía:** `12:00 p. m.` es mediodía (la vista previa muestra «12:00 – 16:00» con 4 h) y `7:30 p. m.` es «19:30 – 23:30».
+- [ ] 🤖 **Se sigue guardando en 24 horas:** crear un evento con `7:30 p. m.` guarda `19:30` (la API y la base de datos no cambian); al editarlo (HU-50) el campo vuelve a mostrar `7:30 p. m.`; los cruces de meseros (HU-28) usan 19:30 (un evento a las 21:00 ese día se pisa; uno a las 23:30 empieza justo cuando termina y sí se puede).
 - [ ] 🤖 **Dos asignaciones a la vez** del mismo mesero a eventos que se cruzan: entra una y la otra recibe 409.
 - [ ] 🤖 **Validaciones:** ids repetidos, de texto, 0, negativos o decimales dan 400; evento inexistente 404; id de evento inválido 400; sin sesión 401. Si se elimina un mesero ya asignado, deja de contar (el déficit sube). 10 asignaciones simultáneas sobre el mismo evento terminan con una lista completa, sin errores 500.
 
@@ -250,7 +402,10 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 🤖👀 **Cambiar el estado:** junto a cada mesero hay un selector (Por confirmar, Confirmado, No puede); al elegir uno aparece «… quedó como «No puede»» y el estado queda guardado (recargar la página lo conserva). Por la API: `PATCH /api/eventos/:id/meseros/:personalId/estado` con `{ "estado": "confirmado" }` (o `PENDING`, `CONFIRMED`, `UNAVAILABLE`) da 200 y `{ event_id, staff_id, full_name, assignment_status }`.
 - [ ] 🤖👀 **Escenario (HU-25):** evento de 100 asistentes (5 meseros requeridos) con 5 asignados «por confirmar»; marcar a uno como «No puede» → el detalle dice «4 de 5 · Faltan 1» y la alerta de personal (HU-25) muestra 4 asignados y diferencia −1. El mesero «No puede» sigue en la lista (tachado).
 - [ ] 🤖👀 **Cambiar la asignación conserva los estados:** en «Cambiar asignación», quien «No puede» aparece marcado con el aviso «no cuenta para el estándar» y no ocupa un lugar del tope (se puede marcar un sexto); al guardar, los que se quedan conservan su estado, los nuevos entran «por confirmar» y los desmarcados se quitan.
-- [ ] 🤖 **Volver a contar:** pasar de «No puede» a «Por confirmar»/«Confirmado» da **400** si el cupo ya está lleno y **409** si el mesero se cruza con otro evento; un mesero «No puede» no bloquea su horario en otro evento.
+- [ ] 🤖 **Volver a contar:** pasar de «No puede» a «Por confirmar»/«Confirmado» da **400** si el cupo ya está lleno y **409** si el mesero se cruza con otro evento o está «No puede» en otro evento de esa misma fecha.
+- [ ] 🤖👀 **«No puede» solo vale ese día (RN-21 · DEF-02):** marcar a un mesero «No puede» en un evento lo deja **no disponible para todos los eventos de esa fecha**, aunque no se crucen en horario (por ejemplo 08:00 y 18:00): en «Asignar meseros» sale bloqueado con «No disponible ese día: marcado «No puede» en «Evento»» y por la API asignarlo da **409**.
+- [ ] 🤖👀 **En otros días sigue disponible:** el mismo mesero se puede asignar a un evento del día siguiente, de dos días después o de cualquier otra fecha (200); en el evento donde se marcó sigue «No puede». Probar con dos eventos en días seguidos y con dos eventos en la misma fecha.
+- [ ] 🤖 **Lo que ya existía no cambia:** si el mesero ya estaba asignado a otro evento de esa fecha (por ejemplo «Confirmado» en el de la mañana) y luego se marca «No puede» en el de la tarde, su asignación de la mañana conserva su estado y se puede seguir cambiando la lista de ese evento (200).
 - [ ] 🤖 **Validaciones:** estado inválido, vacío o que no es texto → 400; mesero que no está asignado a ese evento o evento inexistente → 404; ids inválidos → 400; evento realizado o cancelado → 409; sin sesión → 401.
 
 ### HU-30 · Consultar lista de meseros programados (RF-37 / RF-38)
@@ -263,6 +418,51 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 🤖 **Una sola consulta:** la lista se arma con un JOIN; con 5 meseros o con 100 la API hace la misma cantidad de consultas.
 
 ---
+
+### HU-53 · Ver el detalle del evento en una ventana (RF-60)
+
+> Solo cambia dónde y cómo se muestra el detalle: no hay cambios de API ni de base de datos (sin SQL nuevo).
+
+- [ ] 🤖👀 **Se abre al hacer clic:** en `/eventos` ya no hay columna angosta al lado de la lista; al hacer clic en un evento se abre una ventana grande (casi toda la pantalla) **encima de la lista**, y la URL pasa a `/eventos?evento=ID`. Sin ese parámetro solo se ve la lista (no se abre ningún evento por defecto).
+- [ ] 🤖👀 **Encabezado y pestañas:** arriba están el nombre, la fecha, el estado (y «Buffet» si aplica), «Editar evento» y la **X**. Las pestañas son **Datos · Alimentos y bebidas · Mobiliario · Servicios · Personal · Costo**; las tres de requerimientos muestran cuántos ítems tienen. Se mueven con el ratón y con el teclado (flechas, Inicio y Fin).
+- [ ] 🤖👀 **Se ve todo lo de antes:** Datos (fecha, duración, horario, asistentes, modalidad, estado, observaciones); Alimentos y bebidas (alimentos, bebidas generales, bar de coctelería, ingredientes y botellas a comprar); Mobiliario (aviso de alquiler y lo propio/a alquilar); Servicios; Personal (meseros y cocineros requeridos y la asignación de meseros con sus estados); Costo (desglose y «Costo total estimado»).
+- [ ] 🤖👀 **Se conservan las acciones:** «Editar evento» lleva a la edición del evento; el estado se cambia en la pestaña Datos (y el encabezado lo refleja); «Asignar meseros» y el cambio de estado de cada mesero funcionan desde la pestaña Personal.
+- [ ] 🤖👀 **El aviso del cambio de estado se queda:** tras cambiar el estado, «Estado actualizado a «…».» sigue a la vista (no desaparece cuando la lista se refresca) y lo reemplaza el siguiente cambio (HU-51).
+- [ ] 🤖👀 **Se cierra:** con la **X**, con la tecla **Esc** y con un clic en el fondo oscuro; se vuelve a la lista y la URL pierde `?evento`. Con la ventana abierta, la página de atrás no se desplaza.
+- [ ] 🤖 **Enlace directo:** `/eventos?evento=ID` abre la ventana de ese evento; un id que no existe no abre nada y se ve la lista.
+- [ ] 🤖👀 **Evento grande:** con un evento de muchos alimentos, bebidas y servicios, todo se recorre con el scroll **dentro** de la ventana (no hay que bajar por la página). Revisar también en un celular (390 px) y una tableta (768 px): la ventana ocupa casi toda la pantalla y las pestañas se pueden desplazar a los lados.
+- [ ] 👀 Tras **crear o editar** un evento, la ventana de ese evento se abre sola sobre la lista (el aviso de éxito queda detrás y se ve al cerrarla).
+- [ ] 🤖👀 **Balance logístico dentro de la ventana:** en el encabezado de la ventana hay un botón «Balance logístico» (junto a «Editar evento»). El balance se abre **encima** de la ventana del detalle; **Esc** (o su X, o un clic en su fondo) cierra solo el balance y la ventana del detalle sigue abierta; un segundo Esc cierra la ventana.
+
+---
+
+### HU-33 · Establecer fechas límite en el balance (RF-42)
+
+> **No hay SQL nuevo propio de esta historia:** la fecha se guarda en la columna `fecha_limite` de `evento_balance_recursos`. Esa tabla (con sus dos tipos) **no estaba en ningún SQL de entrega**; ahora la crea [`docs/sql-hu-31-balance-logistico.sql`](../docs/sql-hu-31-balance-logistico.sql), que hay que correr antes de desplegar el balance, con o sin esta historia.
+
+- [ ] 🤖👀 **Se fija la fecha (Escenario 1):** en el balance logístico de un evento, cada recurso que todavía falta (pendiente, por comprar o por conseguir) tiene un campo «Fecha límite». Al elegir un día aparece **Guardar**; al pulsarlo (o con Enter) se ve «Fecha límite guardada.» y aparece **Quitar**. Al cerrar y volver a abrir el balance, o al recargar la página, la fecha sigue ahí, junto al recurso.
+- [ ] 🤖👀 **No pasa del día del evento (Escenario 2):** el calendario no deja elegir días posteriores al evento. Si se escribe a mano un día posterior, al guardar sale en rojo «La fecha límite no puede ser posterior a la fecha del evento (dd/mm/aaaa)», el campo se marca y **no** se guarda nada. El mismo día del evento sí se permite.
+- [ ] 🤖👀 **Cambiar y quitar (Escenario 3):** cambiar la fecha reemplaza la anterior (el recurso no se duplica en el balance). **Quitar** deja el campo vacío y la fecha desaparece también al recargar.
+- [ ] 🤖 **Sobrevive a sincronizar:** pulsar «Sincronizar» (o cambiar los asistentes del evento) recalcula cantidades, pero no borra las fechas límite ya puestas.
+- [ ] 🤖👀 **Recurso listo:** al marcar un recurso como «Listo» ya no se ofrece el campo, pero su fecha (si la tenía) sigue visible como texto «Fecha límite: …». Si vuelve a quedar pendiente, reaparece el campo con su fecha.
+- [ ] 🤖 **API:** `PUT /api/eventos/{id}/balance/recursos/{recursoId}/fecha-limite` (y su ruta del contrato `PUT …/logistics-balance/items/{itemId}/deadline`) con `{"deadline_date": "AAAA-MM-DD"}` → 200; `null` quita la fecha; formato incorrecto o un día que no existe (2026-02-30) → 400; recurso inexistente o de otro evento → 404; sin sesión → 401. El balance trae `deadline_date` e `item_id` en cada ítem y `event_date` arriba.
+- [ ] 👀 Una fecha límite **ya pasada** se acepta (la historia solo prohíbe pasarse del día del evento). Confirmar con el PO si debe avisar al responsable.
+- [ ] 👀 Si después de poner una fecha límite se **cambia la fecha del evento a un día anterior**, la fecha límite queda posterior al evento (no se corrige sola). Confirmar con el PO qué debe pasar.
+
+---
+
+### HU-34 · Actualizar el estado de un recurso (RF-43)
+
+> **Base de datos:** la columna `estado_manual` viene en el SQL de entrega del balance ([`docs/sql-hu-31-balance-logistico.sql`](../docs/sql-hu-31-balance-logistico.sql)), que hay que correr antes de desplegar; si la tabla ya existía sin ella, ese SQL se la agrega. No se guardan costos, facturas ni comprobantes.
+
+- [ ] 🤖👀 **Marcar como listo (Escenario 1):** en el balance, cambiar un recurso con déficit a «Listo». Debajo aparece «Marcado como listo a mano · Deshacer»; el recurso queda «Listo», su déficit desaparece (lo disponible pasa a ser igual a lo requerido) y el contador «Listos» y el porcentaje de completitud suben. Al cerrar el balance y volver a abrirlo, o al recargar la página, sigue marcado.
+- [ ] 🤖👀 **«Sincronizar» no lo borra:** pulsar «Sincronizar» no quita lo marcado a mano.
+- [ ] 🤖 **Se suelta solo si cambia lo requerido:** si después se cambian los asistentes y el recurso requiere otra cantidad, la marca manual ya no aplica y se muestra el déficit real.
+- [ ] 🤖👀 **Deshacer (Escenario 3):** «Deshacer» quita la marca y el balance vuelve a mostrar el déficit y el estado reales (por ejemplo «Por conseguir» para el personal que falta, no necesariamente «Pendiente»). El desplegable de estado solo ofrece Listo, Por comprar y Por conseguir; «Pendiente» aparece (sin poder elegirse) solo cuando el sistema lo calcula.
+- [ ] 🤖 **Sin datos contables (Escenario 2):** el balance no tiene ningún campo de costo, precio, factura ni comprobante. Si a la API se le mandan `cost`, `price` o `invoice_number` junto con el estado, se ignoran: el estado cambia y no se guarda ni se devuelve nada de eso.
+- [ ] 🤖 **API:** `PATCH /api/eventos/{id}/logistics-balance/items/{itemId}/status` con `{"status": "AVAILABLE"}` → 200 con `event_id`, `item_id`, `status` y `message` (también sirve `…/balance/recursos/{id}` y el nombre `estado`: `disponible`, `listo`, `por_comprar`, `por_conseguir`, `pendiente`). `BOUGHT`/`COMPRADO` o cualquier otro texto → 400; recurso inexistente o de otro evento → 404; sin sesión → 401.
+- [ ] 👀 La nota gris de un recurso (por ejemplo «460 unidades por alquilar») describe lo **calculado** y no cambia cuando se marca como listo. Confirmar con el PO si debe ocultarse o aclararse.
+- [ ] 👀 «Sincronizar» antes **borraba** los cambios manuales de estado (HU-31); ahora los respeta. Confirmar con el PO que es lo esperado.
 
 ## Resultado de la ejecución del 18 de octubre de 2026 (local, sobre `develop` en el PR #43)
 

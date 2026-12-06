@@ -30,6 +30,6 @@ export interface DatosProducto {
   porcion_por_persona?: number
   volumen_botella_ml?: number
   tamano_porcion_ml?: number
-  // Opcional: sin precio queda en 0 y se escribe después (en el catálogo o al registrar el evento)
-  precio_unitario?: number
+  // Obligatorio y mayor que 0 al crear y al editar (HU-43)
+  precio_unitario: number
 }
