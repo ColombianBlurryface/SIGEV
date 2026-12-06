@@ -32,11 +32,12 @@ import type { BebidaAgregada } from '@/types/registro'
 
 type ModoConsumo = 'individual' | 'compartida'
 
-// Tabla en pantallas medianas y grandes; en celular cada bebida es una tarjeta con sus datos etiquetados
+// Tabla cuando hay ancho suficiente; si no (celular, o al lado del resumen), cada bebida es una tarjeta con sus datos
+// etiquetados. Depende del ancho de la tabla, no del de la pantalla.
 const COLUMNAS =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 md:grid-cols-[minmax(0,1fr)_92px_104px_80px_92px_104px_36px]'
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 @[44rem]:grid-cols-[minmax(0,1fr)_92px_104px_80px_92px_104px_36px]'
 const CELDA =
-  'before:mr-1 before:text-muted-foreground before:content-[attr(data-etiqueta)] md:text-right md:before:content-none'
+  'before:mr-1 before:text-muted-foreground before:content-[attr(data-etiqueta)] @[44rem]:text-right @[44rem]:before:content-none'
 
 const modoDe = (p: ProductoCatalogo): ModoConsumo => (p.tipo_calculo === 'botella_compartida' ? 'compartida' : 'individual')
 const porcionesPorBotella = (p: ProductoCatalogo) => Number(p.volumen_botella_ml) / Number(p.tamano_porcion_ml)
@@ -346,9 +347,9 @@ export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: Pes
         </form>
       </Card>
 
-      <Card className="overflow-hidden rounded-[14px]">
+      <Card className="@container overflow-hidden rounded-[14px]">
         <div
-          className={`${COLUMNAS} hidden border-b border-border bg-muted px-[18px] py-3 text-[11.5px] font-bold tracking-[0.04em] text-muted-foreground uppercase md:grid`}
+          className={`${COLUMNAS} hidden border-b border-border bg-muted px-[18px] py-3 text-[11.5px] font-bold tracking-[0.04em] text-muted-foreground uppercase @[44rem]:grid`}
         >
           <span>Bebida</span>
           <span>Tipo</span>
@@ -373,11 +374,11 @@ export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: Pes
                   <span className="truncate font-bold" title={bebida.producto.nombre}>
                     {bebida.producto.nombre}
                   </span>
-                  <span className="col-span-2 row-start-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] md:contents md:text-sm">
-                    <span data-etiqueta="Tipo:" className={cn(CELDA, 'text-subtle md:text-left')}>
+                  <span className="col-span-2 row-start-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] @[44rem]:contents @[44rem]:text-sm">
+                    <span data-etiqueta="Tipo:" className={cn(CELDA, 'text-subtle @[44rem]:text-left')}>
                       {modoDe(bebida.producto) === 'compartida' ? 'Compartida' : 'Individual'}
                     </span>
-                    <span data-etiqueta="Consumo:" className={cn(CELDA, 'text-subtle md:text-left')}>
+                    <span data-etiqueta="Consumo:" className={cn(CELDA, 'text-subtle @[44rem]:text-left')}>
                       {describirConsumo(bebida)}
                     </span>
                     <span data-etiqueta="Neto:" className={CELDA}>
@@ -398,7 +399,7 @@ export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: Pes
                     size="icon"
                     onClick={() => onQuitar(bebida.producto.id)}
                     aria-label={`Quitar ${bebida.producto.nombre}`}
-                    className="col-start-2 row-start-1 size-8 text-muted-foreground md:col-start-auto md:row-start-auto"
+                    className="col-start-2 row-start-1 size-8 text-muted-foreground @[44rem]:col-start-auto @[44rem]:row-start-auto"
                   >
                     <Trash2 className="!size-4" />
                   </Button>

@@ -3581,6 +3581,32 @@ await t('Selectores: en Inventario y en el balance la opción elegida queda rell
   await rellena('Vista del balance', /^Todos/, /^Solo faltantes/); await rellena('Vista del balance', /^Solo faltantes/, /^Todos/)
 })
 
+await t('Tablas angostas: a 1280 y 1024 px se leen los nombres del inventario (también al editar) y ningún encabezado se monta', async () => {
+  const bebida = (await api('/catalogo')).cuerpo.find((x) => x.clasificacion === 'bebida_general' && x.tipo_calculo !== 'botella_compartida' && x.activo !== false)
+  const r = await api('/eventos', { method: 'POST', body: { nombre_evento: 'Tablas angostas' + sufijo, fecha_evento: fechaLibre(), hora_inicio: '16:00', tipo_evento: 'Boda', duracion_horas: 5, asistentes: 100, productos: [{ producto_id: bebida.id, porcion_por_persona: 2 }] } })
+  igual(r.estado, 201, 'crear el evento:')
+  // Revisa la tabla que está a la vista: el nombre de su primera fila tiene espacio y los títulos no se pisan
+  const revisar = (donde) => page.locator(donde).evaluate((raiz) => {
+    const tabla = [...raiz.querySelectorAll('div')].find((d) => String(d.className).includes('@container'))
+    const cabeza = tabla.firstElementChild
+    const titulos = getComputedStyle(cabeza).display === 'none' ? [] : [...cabeza.children].filter((x) => x.textContent.trim()).map((x) => { const g = document.createRange(); g.selectNodeContents(x); return g.getBoundingClientRect() })
+    return { nombre: tabla.querySelector('li .font-bold').getBoundingClientRect().width, montados: titulos.some((c, i) => i && c.left < titulos[i - 1].right - 1), sobra: tabla.scrollWidth - tabla.clientWidth }
+  })
+  const bien = async (donde, momento) => { const m = await revisar(donde); cierto(m.nombre >= 40, `${momento}: el nombre mide ${Math.round(m.nombre)} px`); cierto(!m.montados, `${momento}: encabezados montados`); cierto(m.sobra <= 1, `${momento}: la tabla se desborda ${m.sobra} px`) }
+  try {
+    for (const ancho of [1440, 1280, 1024]) {
+      await page.setViewportSize({ width: ancho, height: 900 })
+      await page.goto(`${URL}/inventario`); await page.getByRole('button', { name: /^Actualizar cantidad de/ }).first().waitFor()
+      await bien('main', `inventario a ${ancho}`)
+      await page.getByRole('button', { name: /^Actualizar cantidad de/ }).first().click(); await page.getByRole('button', { name: 'Guardar cambios' }).waitFor()
+      await bien('main', `inventario editando a ${ancho}`)
+      await page.goto(`${URL}/eventos/${r.cuerpo.evento.id}/editar`); await aRequerimientos(); await pestana('Bebidas')
+      await page.getByRole('button', { name: 'Quitar ' + bebida.nombre }).waitFor()
+      await bien('#panel-bebidas', `bebidas a ${ancho}`)
+    }
+  } finally { await page.setViewportSize({ width: ANCHO, height: ALTO }) }
+})
+
 // ============ M. Transversales ============
 grupo = 'Transversales'
 await t('Modo oscuro se activa y se recuerda al recargar', async () => {
