@@ -108,8 +108,21 @@ const fechaLibre = () => {
   }
   return new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
 }
-// HU-52: la hora de inicio se escribe en formato de 12 horas («6:00») y se elige a. m. o p. m. (se guarda como «18:00»)
-const escribirHora = async (texto, periodo) => { await page.fill('#horaInicio', texto); if (periodo) await page.selectOption('#horaInicio-periodo', periodo) }
+// HU-52 / HU-54: la hora de inicio se elige en la rueda («6:00» + p. m.) y se guarda como «18:00»
+const ruedaHora = () => page.getByRole('dialog', { name: 'Elegir la hora de inicio' })
+const abrirRueda = async () => { await page.locator('#horaInicio').click(); await ruedaHora().waitFor() }
+const columna = (nombre) => ruedaHora().getByRole('listbox', { name: nombre, exact: true })
+const girar = async (nombre, opcion) => columna(nombre).getByRole('option', { name: opcion, exact: true }).click()
+const enRueda = async (nombre) => columna(nombre).locator('[aria-selected=true]').innerText()
+const escribirHora = async (texto, periodo) => {
+  const [hora, minuto] = texto.split(':')
+  await abrirRueda()
+  await girar('a. m. o p. m.', periodo === 'am' ? 'a. m.' : 'p. m.'); await girar('Hora', hora); await girar('Minutos', minuto)
+  await ruedaHora().getByRole('button', { name: 'Listo' }).click(); await ruedaHora().waitFor({ state: 'detached' })
+}
+const horaEnCampo = async () => (await page.locator('#horaInicio').innerText()).trim()
+// Al editar, la hora guardada aparece cuando termina de cargar el evento
+const esperarHora = async () => { await page.locator('#horaInicio').waitFor(); await page.waitForFunction(() => /\d:\d\d/.test(document.querySelector('#horaInicio')?.textContent ?? '')) }
 const nuevoEvento = async (nombre, asistentes, tipo = 'Boda') => {
   await page.goto(`${URL}/eventos/nuevo`)
   await page.fill('input[placeholder="Ej. Boda Martínez & Gómez"]', nombre)
@@ -1057,7 +1070,7 @@ await t('Servicios al EDITAR un evento: el límite de horas es la duración del 
   const fecha = fechaLibre()
   const base = { nombre_evento: 'Editar horas' + sufijo, fecha_evento: fecha, tipo_evento: 'Boda', duracion_horas: 3, asistentes: 100, hora_inicio: '18:00' }
   const r = await api('/eventos', { method: 'POST', body: base }); igual(r.estado, 201, 'crear el evento de 3 h:'); const id = r.cuerpo.evento.id
-  await page.goto(`${URL}/eventos/${id}/editar`); await page.locator('#horaInicio').waitFor(); await page.waitForFunction(() => document.querySelector('#horaInicio')?.value !== '')
+  await page.goto(`${URL}/eventos/${id}/editar`); await esperarHora()
   await aRequerimientos(); await pestana('Servicios')
   await llenarServicio({ descripcion: 'DJ cinco horas', unidades: 1, horas: 5 })
   await page.waitForSelector('text=Las horas no pueden superar la duración del evento (3 h)')
@@ -2191,7 +2204,7 @@ await t('Registro: la hora de inicio es obligatoria (aviso junto al campo) y la 
   await page.goto(`${URL}/eventos/nuevo`)
   await page.fill('input[placeholder="Ej. Boda Martínez & Gómez"]', 'Hora de inicio' + sufijo); await page.selectOption('select', 'Boda'); await page.fill('input[type=date]', fechaLibre())
   await page.fill('input[placeholder="Ej. 6"]', '5'); await page.getByLabel('Número de asistentes').fill('100')
-  await page.getByRole('button', { name: /^Siguiente/ }).click(); await page.waitForSelector('text=Indica la hora de inicio'); igual(await page.getByRole('tab', { name: /Alimentos/ }).count(), 0, 'avanzó sin hora:')
+  await page.getByRole('button', { name: /^Siguiente/ }).click(); await page.waitForSelector('text=Elige la hora de inicio.'); igual(await page.getByRole('tab', { name: /Alimentos/ }).count(), 0, 'avanzó sin hora:')
   await escribirHora('6:00', 'pm'); await page.waitForSelector('text=18:00 – 23:00')
   await aRequerimientos(); await page.getByRole('button', { name: /^Siguiente/ }).click(); await page.getByRole('button', { name: 'Guardar evento' }).waitFor()
   cierto((await page.locator('main').innerText()).replace(/\s+/g, ' ').includes('Horario 18:00 – 23:00'), 'el resumen no muestra el horario')
@@ -2206,43 +2219,50 @@ await t('Pantalla: un mesero eliminado ya no aparece en el selector de asignaci�
 })
 
 
-// ============ HU-52 · Escribir la hora de inicio del evento (RF-59) ============
-grupo = 'HU-52 Hora de inicio en formato de 12 horas (RF-59)'
+// ============ HU-52 / HU-54 · Elegir la hora de inicio del evento (RF-59, RF-61) ============
+grupo = 'Hora de inicio con rueda (HU-52, HU-54)'
 const llenarPaso1SinHora = async (nombre, dia = fechaLibre()) => {
   await page.goto(`${URL}/eventos/nuevo`)
   await page.fill('input[placeholder="Ej. Boda Martínez & Gómez"]', nombre); await page.selectOption('select', 'Boda'); await page.fill('input[type=date]', dia)
   await page.fill('input[placeholder="Ej. 6"]', '4'); await page.getByLabel('Número de asistentes').fill('100')
 }
-await t('HU-52: el campo de la hora es un texto con el ejemplo «7:30 p. m.» y la elección a. m./p. m. al lado; ya no es el campo del navegador con «--:-- -----»', async () => {
-  await page.goto(`${URL}/eventos/nuevo`); await page.locator('#horaInicio').waitFor()
-  igual(await page.locator('input[type=time]').count(), 0, 'sigue el campo de hora del navegador:')
-  igual(await page.locator('#horaInicio').getAttribute('type'), 'text'); igual(await page.locator('#horaInicio').getAttribute('placeholder'), '7:30 p. m.', 'ejemplo en gris:')
-  const opciones = await page.locator('#horaInicio-periodo option').allInnerTexts(); cierto(opciones.includes('a. m.') && opciones.includes('p. m.'), 'faltan las opciones a. m. / p. m.: ' + opciones.join('|'))
-  cierto(!(await page.locator('main').innerText()).includes('--:--'), 'aparece «--:--»')
-  cierto((await page.locator('main').innerText()).includes('12:00 p. m. es mediodía y 12:00 a. m. es medianoche'), 'falta la ayuda de mediodía y medianoche')
+const opcionesDe = async (nombre) => (await columna(nombre).getByRole('option').allInnerTexts()).join(' ')
+await t('Rueda: el campo empieza vacío («Elige la hora»), no se escribe, y al tocarlo se abren hora, minutos (de 15 en 15) y a. m./p. m.; sin elegir no deja continuar', async () => {
+  await llenarPaso1SinHora('Rueda' + sufijo)
+  igual(await horaEnCampo(), 'Elige la hora'); igual(await page.locator('input[type=time], input#horaInicio').count(), 0, 'queda un campo para escribir:')
+  await page.getByRole('button', { name: /^Siguiente/ }).click(); await page.locator('#horaInicio-error').getByText('Elige la hora de inicio.').waitFor()
+  igual(await page.locator('#horaInicio').getAttribute('aria-invalid'), 'true', 'sin marcar el campo:')
+  await abrirRueda()
+  igual(await opcionesDe('Minutos'), '00 15 30 45', 'minutos:'); igual(await opcionesDe('a. m. o p. m.'), 'a. m. p. m.', 'periodos:')
+  igual(`${await enRueda('Hora')}:${await enRueda('Minutos')} ${await enRueda('a. m. o p. m.')}`, '12:00 p. m.', 'abre en:')
 })
-await t('HU-52: una hora inválida (13:00, 7:75, 0:30, 7, texto) o sin a. m./p. m. avisa junto al campo y no deja continuar', async () => {
-  for (const [texto, periodo, aviso] of [['13:00', 'pm', 'van de 1 a 12'], ['7:75', 'pm', 'minutos van de 00 a 59'], ['0:30', 'am', 'van de 1 a 12'], ['7', 'pm', 'con horas y minutos'], ['abc', 'pm', 'con horas y minutos'], ['7:30', '', 'Elige a. m. o p. m.'], ['', 'pm', 'Indica la hora de inicio']]) {
-    await llenarPaso1SinHora('Hora mala' + sufijo); await escribirHora(texto, periodo)
-    await page.getByRole('button', { name: /^Siguiente/ }).click(); await page.getByText(aviso, { exact: false }).first().waitFor()
-    igual(await page.getByRole('tab', { name: /Alimentos/ }).count(), 0, `«${texto} ${periodo}» avanzó:`)
-    igual(await page.locator('#horaInicio').getAttribute('aria-invalid'), 'true', `«${texto} ${periodo}» sin marcar el campo:`)
-    cierto((await page.locator('#horaInicio-error').innerText()).includes(aviso), `«${texto} ${periodo}»: el aviso no está junto al campo`)
-  }
+await t('Rueda: solo ofrece el horario de 8:00 a. m. a 9:00 p. m. (HU-54); a las 9 p. m. solo :00 y al cambiar de mañana a tarde se ajusta sola', async () => {
+  await llenarPaso1SinHora('Rango' + sufijo); await abrirRueda()
+  igual(await opcionesDe('Hora'), '12 1 2 3 4 5 6 7 8 9', 'horas p. m.:')
+  await girar('a. m. o p. m.', 'a. m.'); igual(await opcionesDe('Hora'), '8 9 10 11', 'horas a. m.:'); igual(await enRueda('Hora'), '8', 'las 12 pasadas a la mañana quedan en la primera hora permitida:')
+  await girar('a. m. o p. m.', 'p. m.'); await girar('Hora', '7'); await girar('Minutos', '30')
+  await girar('Hora', '9'); igual(await opcionesDe('Minutos'), '00', 'minutos a las 9 p. m.:')
+  await girar('Hora', '7'); igual(await enRueda('Minutos'), '30', 'al salir de las 9 se perdieron los minutos:')
+  await girar('a. m. o p. m.', 'a. m.'); igual(await enRueda('Hora'), '8', 'las 7 p. m. pasadas a a. m.:'); await girar('a. m. o p. m.', 'p. m.'); igual(await enRueda('Hora'), '7', 'al volver:')
 })
-await t('HU-52: 12:00 p. m. es mediodía (12:00), 8:00 a. m. es 08:00 y 7:30 p. m. es 19:30; también se acepta pegar «7:30 p. m.» completo; 12:00 a. m. (medianoche) queda fuera del horario permitido (RN-23)', async () => {
+await t('Rueda: «Cancelar», Esc y tocar fuera no cambian la hora; «Listo» la pone; también funciona con el teclado y deslizando', async () => {
+  await llenarPaso1SinHora('Cancelar' + sufijo); await escribirHora('3:15', 'pm'); igual(await horaEnCampo(), '3:15 p. m.')
+  await abrirRueda(); await girar('Hora', '5'); await ruedaHora().getByRole('button', { name: 'Cancelar' }).click(); await ruedaHora().waitFor({ state: 'detached' }); igual(await horaEnCampo(), '3:15 p. m.', 'cancelar cambió la hora:')
+  await abrirRueda(); await girar('Hora', '5'); await page.keyboard.press('Escape'); await ruedaHora().waitFor({ state: 'detached' }); igual(await horaEnCampo(), '3:15 p. m.', 'Esc cambió la hora:')
+  await abrirRueda(); await girar('Hora', '5'); await page.locator('#nombre').click(); await ruedaHora().waitFor({ state: 'detached' }); igual(await horaEnCampo(), '3:15 p. m.', 'tocar fuera cambió la hora:')
+  await abrirRueda(); await columna('Hora').focus(); await page.keyboard.press('ArrowDown'); await columna('Minutos').focus(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter')
+  await ruedaHora().waitFor({ state: 'detached' }); igual(await horaEnCampo(), '4:30 p. m.', 'con el teclado:')
+  await abrirRueda(); await columna('Hora').evaluate((c) => { c.scrollTop = 6 * 40 }); await page.waitForFunction(() => document.querySelector('[role=listbox][aria-label=Hora] [aria-selected=true]')?.textContent === '6')
+  await ruedaHora().getByRole('button', { name: 'Listo' }).click(); igual(await horaEnCampo(), '6:30 p. m.', 'deslizando:')
+})
+await t('Rueda: 12:00 p. m. es mediodía (12:00), 8:00 a. m. es 08:00, 7:30 p. m. es 19:30 y 9:00 p. m. es 21:00; un evento guardado con 7:20 p. m. conserva sus minutos', async () => {
   await llenarPaso1SinHora('Equivalencias' + sufijo)
-  for (const [texto, periodo, horario] of [['12:00', 'pm', '12:00 – 16:00'], ['8:00', 'am', '08:00 – 12:00'], ['7:30', 'pm', '19:30 – 23:30'], ['12:30', 'pm', '12:30 – 16:30'], ['9:00', 'pm', '21:00 – 01:00 (día siguiente)']]) {
+  for (const [texto, periodo, horario] of [['12:00', 'pm', '12:00 – 16:00'], ['8:00', 'am', '08:00 – 12:00'], ['7:30', 'pm', '19:30 – 23:30'], ['12:45', 'pm', '12:45 – 16:45'], ['9:00', 'pm', '21:00 – 01:00 (día siguiente)']]) {
     await escribirHora(texto, periodo); await page.waitForSelector(`text=${horario}`)
   }
-  await page.fill('#horaInicio', '8:15 p. m.'); await page.waitForSelector('text=20:15 – 00:15 (día siguiente)')
-  igual(await page.locator('#horaInicio').inputValue(), '8:15', 'no se separó la hora pegada:'); igual(await page.locator('#horaInicio-periodo').inputValue(), 'pm', 'no se eligió p. m.:')
-  // HU-54 (RN-23): el inicio va de 8:00 a. m. a 9:00 p. m.; la medianoche (12:00 a. m.) y las 9:01 p. m. se rechazan junto al campo
-  for (const [texto, periodo] of [['12:00', 'am'], ['7:59', 'am'], ['9:01', 'pm']]) {
-    await escribirHora(texto, periodo); await page.getByRole('button', { name: /^Siguiente/ }).click()
-    await page.getByText('La hora de inicio debe estar entre las 8:00 a. m. y las 9:00 p. m.').first().waitFor()
-    igual(await page.getByRole('tab', { name: /Alimentos/ }).count(), 0, `«${texto} ${periodo}» avanzó:`)
-  }
+  const r = await api('/eventos', { method: 'POST', body: { nombre_evento: 'Minuto suelto' + sufijo, fecha_evento: fechaLibre(), hora_inicio: '19:20', tipo_evento: 'Boda', duracion_horas: 4, asistentes: 100 } }); igual(r.estado, 201, 'crear el evento:')
+  await page.goto(`${URL}/eventos/${r.cuerpo.evento.id}/editar`); await esperarHora(); igual(await horaEnCampo(), '7:20 p. m.')
+  await abrirRueda(); igual(await opcionesDe('Minutos'), '00 15 20 30 45', 'minutos:'); await ruedaHora().getByRole('button', { name: 'Listo' }).click(); igual(await horaEnCampo(), '7:20 p. m.', '«Listo» sin mover cambió la hora:')
 })
 await t('HU-52: crear con 7:30 p. m. guarda «19:30» (la API recibe 24 horas); al editar (HU-50) el campo vuelve a mostrar 7:30 p. m. y 8:00 a. m. se guarda como 08:00; los cruces de meseros (HU-28) usan 19:30', async () => {
   const dia = fechaLibre(); await llenarPaso1SinHora('Siete y media' + sufijo, dia); await escribirHora('7:30', 'pm'); await aRequerimientos()
@@ -2253,8 +2273,8 @@ await t('HU-52: crear con 7:30 p. m. guarda «19:30» (la API recibe 24 horas); 
   igual((await asignar(id, [x.id])).estado, 200, 'asignar al evento de 19:30:'); const choque = await asignar(cruza.id, [x.id]); igual(choque.estado, 409, 'se pisa con 19:30–23:30:'); cierto(/19:30/.test(choque.cuerpo.detalle), choque.cuerpo.detalle)
   igual((await asignar(toca.id, [x.id])).estado, 200, 'termina justo cuando empieza el de 19:30:')
   // Editar: el campo muestra la hora guardada en 12 horas y se puede cambiar
-  await page.goto(`${URL}/eventos/${id}/editar`); await page.locator('#horaInicio').waitFor(); await page.waitForFunction(() => document.querySelector('#horaInicio')?.value !== '')
-  igual(await page.locator('#horaInicio').inputValue(), '7:30', 'al editar, la hora:'); igual(await page.locator('#horaInicio-periodo').inputValue(), 'pm', 'al editar, el período:')
+  await page.goto(`${URL}/eventos/${id}/editar`); await esperarHora()
+  igual(await horaEnCampo(), '7:30 p. m.', 'al editar, la hora:')
   await escribirHora('8:00', 'am'); await aRequerimientos(); await page.getByRole('button', { name: /^Siguiente/ }).click(); await page.getByRole('button', { name: 'Guardar cambios' }).click(); await page.waitForURL('**/eventos?evento=*')
   igual((await api(`/eventos/${id}`)).cuerpo.hora_inicio, '08:00', 'al editar no se guardó 08:00:')
 })
@@ -3151,7 +3171,7 @@ await t('HU-36: un día con 3 eventos se marca «Lleno» y no ofrece crear otro;
 await t('HU-36: desde un espacio libre se registra con la fecha y la hora puestas, y al guardar o cancelar se vuelve al calendario', async () => {
   const base = await eventoCal('Calendario crear'); await irEnCalendario(base); await verVista('Día'); await enPantalla(base.id).waitFor()
   await tocarHora(base.fecha, 15); await page.getByRole('dialog').getByRole('link', { name: 'Nuevo evento' }).click(); await page.waitForURL('**/eventos/nuevo?*')
-  igual(await page.inputValue('input[type=date]'), base.fecha, 'fecha puesta:'); igual(await page.inputValue('#horaInicio'), '3:00', 'hora puesta:'); igual(await page.inputValue('#horaInicio-periodo'), 'pm', 'a. m./p. m.:')
+  igual(await page.inputValue('input[type=date]'), base.fecha, 'fecha puesta:'); igual(await horaEnCampo(), '3:00 p. m.', 'hora puesta:')
   const nombre = 'Creado desde el calendario' + sufijo
   await page.fill('input[placeholder="Ej. Boda Martínez & Gómez"]', nombre); await page.selectOption('select', 'Boda'); await page.fill('input[placeholder="Ej. 6"]', '4'); await page.getByLabel('Número de asistentes').fill('80')
   await aRequerimientos(); await page.getByRole('button', { name: /^Siguiente/ }).click(); await page.getByRole('button', { name: 'Guardar evento' }).click()
@@ -3257,7 +3277,7 @@ await t('Pantalla: la vista previa, el detalle y la edición muestran $1.320 (no
   await abrirPestanaDetalle('Alimentos y bebidas')
   texto = await ventanaDetalle().innerText()
   cierto(texto.includes('110 g') && texto.includes('$1.320') && !texto.includes('$1.320.000'), 'el alimento no muestra 110 g y $1.320')
-  await page.goto(`${URL}/eventos/${id}/editar`); await page.locator('#horaInicio').waitFor(); await page.waitForFunction(() => document.querySelector('#horaInicio')?.value !== '')
+  await page.goto(`${URL}/eventos/${id}/editar`); await esperarHora()
   await aRequerimientos(); await page.getByRole('button', { name: /^Siguiente/ }).click(); await page.getByRole('button', { name: 'Guardar cambios' }).click(); await page.waitForURL('**/eventos?evento=*')
   igual(Number((await detalleDe(id)).resumen_presupuesto.costo_total_estimado), 1320, 'total tras guardar la edición:')
 })

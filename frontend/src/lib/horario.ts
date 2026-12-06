@@ -26,8 +26,8 @@ export function describirHorario(horaInicio: string | null | undefined, duracion
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Hora escrita en formato de 12 horas (HU-52 · RF-59): «7:30» + «p. m.». La hora se sigue guardando y enviando en formato de
-// 24 horas («19:30»), igual que antes: la API y la base de datos no cambian, solo la forma de escribirla.
+// Hora en formato de 12 horas (HU-52 · RF-59): «7:30» + «p. m.». La hora se sigue guardando y enviando en formato de
+// 24 horas («19:30»), igual que antes: la API y la base de datos no cambian, solo la forma de elegirla.
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** a. m. o p. m. ('' = todavía sin elegir) */
@@ -44,13 +44,13 @@ export const MENSAJE_HORA_INICIO_PERMITIDA = `La hora de inicio debe estar entre
 export const MENSAJE_HORA_PASADA = 'Esa hora ya pasó: para un evento de hoy elige una más tarde.'
 
 /**
- * Valida lo que se escribió en el campo de la hora de inicio. Devuelve la hora en formato de 24 horas si todo está bien,
+ * Valida la hora de inicio del campo. Devuelve la hora en formato de 24 horas si todo está bien,
  * o el mensaje para mostrar junto al campo. 12:00 p. m. es mediodía (12:00) y 12:00 a. m. es medianoche (00:00).
  * RN-23 (RF-61): Solo se aceptan horas de inicio entre las 8:00 a. m. y las 9:00 p. m.
  */
 export function validarHora12(texto: string, periodo: PeriodoHora): { hora24: string | null; error: string | null } {
   const t = texto.trim()
-  if (!t) return { hora24: null, error: 'Indica la hora de inicio (por ejemplo, 7:30).' }
+  if (!t) return { hora24: null, error: 'Elige la hora de inicio.' }
   const partes = /^(\d{1,2}):(\d{2})$/.exec(t)
   if (!partes) return { hora24: null, error: 'La hora no es válida: escríbela con horas y minutos, por ejemplo 7:30.' }
   const horas = Number(partes[1])
@@ -70,7 +70,7 @@ export function validarHora12(texto: string, periodo: PeriodoHora): { hora24: st
   return { hora24, error: null }
 }
 
-/** Lo escrito (hora de 12 horas + a. m./p. m.) → «HH:MM» de 24 horas, o '' si todavía no es una hora válida. */
+/** Lo del campo (hora de 12 horas + a. m./p. m.) → «HH:MM» de 24 horas, o '' si todavía no es una hora válida. */
 export function a24Horas(texto: string, periodo: PeriodoHora): string {
   return validarHora12(texto, periodo).hora24 ?? ''
 }
@@ -83,8 +83,49 @@ export function de24Horas(hora24: string | null | undefined): { texto: string; p
   return { texto: `${h24 % 12 || 12}:${partes[2]}`, periodo: h24 >= 12 ? 'pm' : 'am' }
 }
 
-/** Si se pega una hora completa («7:30 p. m.», «7:30pm»), la separa en hora y a. m./p. m. Si no, null. */
-export function separarHoraPegada(valor: string): { texto: string; periodo: 'am' | 'pm' } | null {
-  const partes = /^\s*(\d{1,2}:\d{2})\s*([ap])\.?\s*m\.?\s*$/i.exec(valor)
-  return partes ? { texto: partes[1], periodo: partes[2].toLowerCase() === 'a' ? 'am' : 'pm' } : null
+// ---------------------------------------------------------------------------------------------------------------------
+// Rueda para elegir la hora, como al poner una alarma: solo ofrece horas dentro del horario permitido (HU-54 · RN-23).
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface HoraElegida {
+  hora: number // de 1 a 12
+  minuto: number
+  periodo: 'am' | 'pm'
+}
+
+export const MINUTOS_SELECTOR = [0, 15, 30, 45]
+
+/** Hora en la que abre la rueda cuando el campo todavía está vacío. */
+export const HORA_SUGERIDA: HoraElegida = { hora: 12, minuto: 0, periodo: 'pm' }
+
+export const textoDeHora = ({ hora, minuto }: Pick<HoraElegida, 'hora' | 'minuto'>) => `${hora}:${String(minuto).padStart(2, '0')}`
+
+function dentroDelHorario({ hora, minuto, periodo }: HoraElegida): boolean {
+  const h24 = (hora % 12) + (periodo === 'pm' ? 12 : 0)
+  const hora24 = `${String(h24).padStart(2, '0')}:${String(minuto).padStart(2, '0')}`
+  return hora24 >= HORA_INICIO_MIN && hora24 <= HORA_INICIO_MAX
+}
+
+/** Horas que se pueden elegir en la mañana (8 a 11) o en la tarde (12 a 9). */
+export const horasDisponibles = (periodo: 'am' | 'pm') =>
+  [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].filter((hora) => dentroDelHorario({ hora, minuto: 0, periodo }))
+
+/** Minutos de 15 en 15 (a las 9 p. m. solo :00). `guardado` conserva el minuto de un evento que ya tenía otro, por ejemplo 7:20. */
+export function minutosDisponibles(hora: number, periodo: 'am' | 'pm', guardado?: number): number[] {
+  const todos = new Set(guardado === undefined ? MINUTOS_SELECTOR : [...MINUTOS_SELECTOR, guardado])
+  return [...todos].sort((a, b) => a - b).filter((minuto) => dentroDelHorario({ hora, minuto, periodo }))
+}
+
+/** La hora permitida más cercana: al pasar a p. m. con las 10 elegidas quedan las 9; al pasar a a. m. con las 3, las 8. */
+export function ajustarAlHorario({ hora, minuto, periodo }: HoraElegida): HoraElegida {
+  const horas = horasDisponibles(periodo)
+  const horaPermitida = horas.includes(hora) ? hora : periodo === 'am' ? horas[0] : horas[horas.length - 1]
+  return { hora: horaPermitida, periodo, minuto: dentroDelHorario({ hora: horaPermitida, minuto, periodo }) ? minuto : 0 }
+}
+
+/** Lo que muestra el campo → la posición inicial de la rueda. */
+export function horaDesdeCampo(texto: string, periodo: PeriodoHora): HoraElegida {
+  const partes = /^(\d{1,2}):(\d{2})$/.exec(texto.trim())
+  if (!partes || !periodo) return HORA_SUGERIDA
+  return { hora: Number(partes[1]), minuto: Number(partes[2]), periodo }
 }

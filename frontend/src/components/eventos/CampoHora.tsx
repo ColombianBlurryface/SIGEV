@@ -1,11 +1,14 @@
 /**
- * Campo de la hora de inicio del evento (HU-52 · RF-59): un texto con un ejemplo en gris («7:30 p. m.») y, al lado, la elección
- * a. m. o p. m. Reemplaza al campo de hora del navegador, que se veía como «--:-- -----» y no decía qué escribir. Lo que se escribe
- * se convierte a formato de 24 horas fuera de aquí (lib/horario.ts); la API y la base de datos siguen recibiendo «HH:MM».
+ * Campo de la hora de inicio del evento (HU-52 · RF-59, HU-54): muestra la hora elegida («7:30 p. m.») y, al tocarlo, abre una
+ * rueda de hora, minutos y a. m./p. m., como al poner una alarma. Solo ofrece horas entre las 8:00 a. m. y las 9:00 p. m.
+ * Nada cambia hasta pulsar «Listo»; «Cancelar», Esc o tocar fuera la cierran sin cambios. La hora se convierte a formato de
+ * 24 horas fuera de aquí (lib/horario.ts); la API y la base de datos siguen recibiendo «HH:MM».
  */
-import { Input } from '@/components/ui/input'
-import { Select } from '@/components/ui/select'
-import { ETIQUETA_PERIODO, separarHoraPegada, type PeriodoHora } from '@/lib/horario'
+import { Clock } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { SelectorHora } from '@/components/eventos/SelectorHora'
+import { ETIQUETA_PERIODO, horaDesdeCampo, textoDeHora, type PeriodoHora } from '@/lib/horario'
+import { cn } from '@/lib/utils'
 
 interface CampoHoraProps {
   id: string
@@ -13,46 +16,62 @@ interface CampoHoraProps {
   periodo: PeriodoHora
   invalido: boolean
   idError?: string
-  onTexto: (valor: string) => void
-  onPeriodo: (valor: PeriodoHora) => void
+  onCambio: (texto: string, periodo: 'am' | 'pm') => void
 }
 
-export function CampoHora({ id, texto, periodo, invalido, idError, onTexto, onPeriodo }: CampoHoraProps) {
-  const propsError = { 'aria-invalid': invalido, 'aria-describedby': invalido ? idError : undefined }
+export function CampoHora({ id, texto, periodo, invalido, idError, onCambio }: CampoHoraProps) {
+  const [abierta, setAbierta] = useState(false)
+  const contenedor = useRef<HTMLDivElement>(null)
+  const boton = useRef<HTMLButtonElement>(null)
+  const mostrada = texto && periodo ? `${texto} ${ETIQUETA_PERIODO[periodo]}` : texto
 
-  function alEscribir(valor: string) {
-    // Si se pega una hora completa («7:30 p. m.») se separa sola en la hora y el a. m./p. m.
-    const pegada = separarHoraPegada(valor)
-    if (pegada) {
-      onTexto(pegada.texto)
-      onPeriodo(pegada.periodo)
-    } else {
-      onTexto(valor)
+  // Tocar o llevar el foco fuera del campo y de la rueda la cierra sin cambiar la hora
+  useEffect(() => {
+    if (!abierta) return
+    const alSalir = (evento: Event) => {
+      if (!contenedor.current?.contains(evento.target as Node)) setAbierta(false)
     }
+    document.addEventListener('pointerdown', alSalir)
+    document.addEventListener('focusin', alSalir)
+    return () => {
+      document.removeEventListener('pointerdown', alSalir)
+      document.removeEventListener('focusin', alSalir)
+    }
+  }, [abierta])
+
+  function cerrar() {
+    setAbierta(false)
+    boton.current?.focus()
   }
 
   return (
-    <div className="flex items-start gap-2">
-      <Input
+    <div ref={contenedor} className="relative">
+      <button
+        ref={boton}
+        type="button"
         id={id}
-        type="text"
-        autoComplete="off"
-        maxLength={12}
-        value={texto}
-        onChange={(e) => alEscribir(e.target.value)}
-        placeholder="7:30 p. m."
-        className="min-w-0 flex-1"
-        {...propsError}
-      />
-      <div className="w-[8.5rem] shrink-0">
-        <Select id={`${id}-periodo`} aria-label="a. m. o p. m." value={periodo} onChange={(e) => onPeriodo(e.target.value as PeriodoHora)} {...propsError}>
-          <option value="" disabled>
-            a. m. / p. m.
-          </option>
-          <option value="am">{ETIQUETA_PERIODO.am}</option>
-          <option value="pm">{ETIQUETA_PERIODO.pm}</option>
-        </Select>
-      </div>
+        aria-haspopup="dialog"
+        aria-expanded={abierta}
+        aria-invalid={invalido}
+        aria-describedby={invalido ? `${id}-valor ${idError}` : `${id}-valor`}
+        onClick={() => setAbierta((estaba) => !estaba)}
+        className="flex h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-[10px] border border-input bg-card px-3.5 text-left text-[15px] outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-ring aria-invalid:border-destructive aria-invalid:ring-destructive/20"
+      >
+        <span id={`${id}-valor`} className={cn(!mostrada && 'text-muted-foreground')}>
+          {mostrada || 'Elige la hora'}
+        </span>
+        <Clock aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground" />
+      </button>
+      {abierta && (
+        <SelectorHora
+          inicial={horaDesdeCampo(texto, periodo)}
+          onListo={(elegida) => {
+            onCambio(textoDeHora(elegida), elegida.periodo)
+            cerrar()
+          }}
+          onCancelar={cerrar}
+        />
+      )}
     </div>
   )
 }

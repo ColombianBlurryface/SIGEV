@@ -10,7 +10,6 @@ import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import type { PeriodoHora } from '@/lib/horario'
 import { fechaMaxima, type ErroresEvento, type ValoresEvento } from '@/lib/reglasEvento'
 import { TIPOS_EVENTO, type EstadoEvento } from '@/types/evento'
 import { hoyIso } from '@/lib/formato'
@@ -89,7 +88,7 @@ export function PasoDatos({
           id="horaInicio"
           label="Hora de inicio"
           error={errores.horaTexto}
-          hint="Horario permitido: 8:00 a. m. a 9:00 p. m. Escríbela con horas y minutos y elige a. m. o p. m. 12:00 p. m. es mediodía y 12:00 a. m. es medianoche."
+          hint="Horario permitido: 8:00 a. m. a 9:00 p. m. 12:00 p. m. es mediodía."
         >
           <CampoHora
             id="horaInicio"
@@ -97,8 +96,10 @@ export function PasoDatos({
             periodo={valores.horaPeriodo}
             invalido={Boolean(errores.horaTexto)}
             idError="horaInicio-error"
-            onTexto={(v) => onCambio('horaTexto', v)}
-            onPeriodo={(v: PeriodoHora) => onCambio('horaPeriodo', v)}
+            onCambio={(texto, periodo) => {
+              onCambio('horaTexto', texto)
+              onCambio('horaPeriodo', periodo)
+            }}
           />
         </FormField>
 
