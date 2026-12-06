@@ -353,6 +353,7 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 🤖👀 **Botones:** «Siguiente» (relleno) y «Atrás» (con borde) son verde azulado, distinto del azul de «Agregar» y «Guardar».
 - [ ] 🤖👀 **Detalle del evento:** la pestaña abierta se pinta; Mobiliario, Servicios y Alimentos y bebidas muestran cuántos ítems tienen y, si no tienen, se ven apagadas.
 - [ ] 🤖👀 **Selectores:** en Inventario (acción y propiedad), Bebidas (tipo y forma de consumo) y el balance (Todos / Solo faltantes) la opción elegida queda rellena.
+- [ ] 🤖👀 **Tablas angostas:** a 1280 y 1024 px, en Inventario se leen los nombres (también al editar la cantidad) y en la tabla de bebidas del evento no se montan los encabezados.
 - [ ] 👀 Revisar en modo claro, en modo oscuro y en el celular (las pestañas quedan de a dos por fila).
 - [ ] 👀 Probado primero en QA y después en producción.
 

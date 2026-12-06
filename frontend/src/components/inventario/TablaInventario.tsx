@@ -18,7 +18,12 @@ import { ApiError } from '@/services/api'
 import { inventarioService } from '@/services/inventarioService'
 import type { ElementoInventario } from '@/types/inventario'
 
-const COLUMNAS = 'lg:grid lg:grid-cols-[minmax(0,1fr)_190px_auto] lg:items-center lg:gap-3'
+// La forma de la fila depende del ancho de la tabla, no del de la pantalla (al lado del formulario queda angosta):
+// angosta, todo apilado; media, nombre y categoría arriba y las acciones debajo; ancha, tres columnas.
+const ANCHA = '@[44rem]:grid-cols-[minmax(0,1fr)_170px_auto]'
+const COLUMNAS = `@lg:grid @lg:grid-cols-[minmax(0,1fr)_auto] @lg:items-center @lg:gap-x-3 ${ANCHA}`
+const ACCIONES = 'flex flex-wrap items-center @lg:col-span-2 @lg:justify-end'
+const ACCIONES_FIJAS = `${ACCIONES} @[44rem]:col-span-1`
 
 interface TablaInventarioProps {
   elementos: ElementoInventario[]
@@ -86,11 +91,11 @@ export function TablaInventario({ elementos, mensajeVacio, onActualizado, onAdqu
   }
 
   return (
-    <Card className="overflow-hidden rounded-[14px]">
+    <Card className="@container overflow-hidden rounded-[14px]">
       <div
         className={cn(
-          COLUMNAS,
-          'hidden border-b border-border bg-muted px-[18px] py-3 text-xs font-bold tracking-[0.04em] text-muted-foreground uppercase lg:grid',
+          ANCHA,
+          'hidden gap-x-3 border-b border-border bg-muted px-[18px] py-3 text-xs font-bold tracking-[0.04em] text-muted-foreground uppercase @[44rem]:grid',
         )}
       >
         <span>Elemento</span>
@@ -109,7 +114,7 @@ export function TablaInventario({ elementos, mensajeVacio, onActualizado, onAdqu
               <li key={elemento.id} className="border-b border-border px-[18px] py-3 last:border-b-0">
                 <div className={cn(COLUMNAS, 'flex flex-col gap-2 text-sm')}>
                   <span className="flex min-w-0 flex-col items-start gap-1">
-                    <span className="max-w-full font-bold break-words lg:truncate" title={elemento.nombre}>
+                    <span className="max-w-full font-bold break-words" title={elemento.nombre}>
                       {elemento.nombre}
                     </span>
                     {/* HU-12: cada elemento dice si es propio o alquilado a un proveedor */}
@@ -126,7 +131,7 @@ export function TablaInventario({ elementos, mensajeVacio, onActualizado, onAdqu
                   </span>
                   <span
                     className={cn(
-                      'inline-flex items-center gap-1.5 self-start rounded-md px-2 py-1 text-[12.5px] font-bold lg:justify-self-start',
+                      'inline-flex items-center gap-1.5 self-start rounded-md px-2 py-1 text-[12.5px] font-bold @lg:self-center @lg:justify-self-end @[44rem]:justify-self-start',
                       clases,
                     )}
                   >
@@ -134,11 +139,12 @@ export function TablaInventario({ elementos, mensajeVacio, onActualizado, onAdqu
                     {etiquetaCategoria(elemento.categoria_inventario)}
                   </span>
 
+                  {/* El formulario de edición es ancho: va en su propia fila para no tapar el nombre */}
                   {editando ? (
                     <form
                       onSubmit={(e) => guardar(e, elemento)}
                       noValidate
-                      className="flex flex-wrap items-center gap-1.5 lg:justify-end"
+                      className={cn(ACCIONES, 'gap-1.5 @[44rem]:col-span-3')}
                     >
                       <label htmlFor={`cantidad-${elemento.id}`} className="sr-only">
                         Nueva cantidad de {elemento.nombre}
@@ -193,7 +199,7 @@ export function TablaInventario({ elementos, mensajeVacio, onActualizado, onAdqu
                       </Button>
                     </form>
                   ) : (
-                    <span className="flex flex-wrap items-center gap-2 lg:justify-end">
+                    <span className={cn(ACCIONES_FIJAS, 'gap-2')}>
                       <span className="font-display text-lg font-bold">{formatearNumero(elemento.cantidad_propia)}</span>
                       <span className="text-muted-foreground">und</span>
                       {elemento.cantidad_danada > 0 && (
