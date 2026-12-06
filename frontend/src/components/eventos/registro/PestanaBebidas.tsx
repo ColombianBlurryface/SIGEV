@@ -24,6 +24,7 @@ import { ORDEN_TIPOS_BEBIDA, TIPOS_BEBIDA, type TipoBebida } from '@/lib/categor
 import { formatearMoneda, formatearNumero } from '@/lib/formato'
 import { PRECIO_MAX } from '@/lib/limites'
 import { esUnidadesPorPersonaValida, MENSAJE_UNIDADES_POR_PERSONA } from '@/lib/reglasBebidas'
+import { GRUPO_SEGMENTOS, SEGMENTO, SEGMENTO_INACTIVO } from '@/lib/segmentos'
 import { cn } from '@/lib/utils'
 import { CalculadoraCocteles } from '@/components/catalogo/CalculadoraCocteles'
 import type { ProductoCatalogo } from '@/types/catalogo'
@@ -161,23 +162,23 @@ export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: Pes
               aria-label={`${etiqueta} (${cantidad} agregadas)`}
               onClick={() => cambiarTipo(valor)}
               className={cn(
-                'flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+                'flex cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
                 activo ? 'border-bebidas bg-bebidas-soft' : 'border-border bg-card hover:bg-muted',
               )}
             >
               <span
                 aria-hidden="true"
-                className={cn('flex size-9 items-center justify-center rounded-lg', activo ? 'bg-card text-bebidas' : 'bg-bebidas-soft text-bebidas')}
+                className={cn('flex size-9 items-center justify-center rounded-lg', activo ? 'bg-bebidas text-card' : 'bg-chip text-muted-foreground')}
               >
                 <Icono className="size-[18px]" />
               </span>
               <span className="flex flex-1 flex-col">
-                <span className="text-sm font-bold">{etiqueta}</span>
+                <span className={cn('text-sm font-bold', activo && 'text-bebidas')}>{etiqueta}</span>
                 <span className="text-xs text-muted-foreground">
                   {valor === 'bebida_general' ? 'Cerveza, vino, champaña, gaseosa' : 'Licores para tragos y cócteles'}
                 </span>
               </span>
-              <span className="rounded-full bg-chip px-2 py-0.5 text-xs font-bold text-subtle">{cantidad}</span>
+              <span className={cn('rounded-full px-2 py-0.5 text-xs font-bold', cantidad > 0 ? 'bg-success-soft text-success-foreground' : 'bg-chip text-subtle')}>{cantidad}</span>
             </button>
           )
         })}
@@ -187,7 +188,7 @@ export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: Pes
         <form onSubmit={agregar} noValidate className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-bold">Agregar · {etiquetaTipo.toLowerCase()}</h2>
-            <div role="group" aria-label="Forma de consumo" className="flex rounded-[10px] bg-chip p-[3px]">
+            <div role="group" aria-label="Forma de consumo" className={GRUPO_SEGMENTOS}>
               {(
                 tipo === 'bar_cocteleria'
                   ? ([
@@ -205,8 +206,9 @@ export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: Pes
                   aria-pressed={modo === valor}
                   onClick={() => cambiarModo(valor)}
                   className={cn(
-                    'h-[34px] cursor-pointer rounded-lg px-3.5 text-[13px] font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-                    modo === valor ? 'bg-card text-foreground shadow-sm dark:bg-input' : 'text-subtle',
+                    SEGMENTO,
+                    'h-[34px] px-3.5 text-[13px]',
+                    modo === valor ? 'bg-bebidas text-card' : SEGMENTO_INACTIVO,
                   )}
                 >
                   {etiqueta}

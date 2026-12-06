@@ -266,7 +266,7 @@ export function NuevoEventoPage() {
             Cancelar
           </Link>
         ) : (
-          <Button variant="secondary" onClick={() => irAPaso(paso === 3 ? 2 : 1)} disabled={enviando}>
+          <Button variant="atras" onClick={() => irAPaso(paso === 3 ? 2 : 1)} disabled={enviando}>
             <ArrowLeft aria-hidden="true" />
             Atrás
           </Button>
@@ -279,7 +279,7 @@ export function NuevoEventoPage() {
             </span>
           )}
           {paso === 1 && (
-            <Button size="lg" onClick={avanzarDesdeDatos} disabled={asistentesFueraDeRango}>
+            <Button variant="siguiente" size="lg" onClick={avanzarDesdeDatos} disabled={asistentesFueraDeRango}>
               <span>
                 Siguiente<span className="hidden sm:inline">: Requerimientos</span>
               </span>
@@ -287,7 +287,7 @@ export function NuevoEventoPage() {
             </Button>
           )}
           {paso === 2 && (
-            <Button size="lg" onClick={irAlResumen}>
+            <Button variant="siguiente" size="lg" onClick={irAlResumen}>
               <span>
                 Siguiente<span className="hidden sm:inline">: Resumen</span>
               </span>

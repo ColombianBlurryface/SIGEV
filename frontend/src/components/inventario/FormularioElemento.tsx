@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { formatearNumero } from '@/lib/formato'
 import { esAlquilable, etiquetaCategoria, maximoCategoria } from '@/lib/inventario'
+import { GRUPO_SEGMENTOS, SEGMENTO, SEGMENTO_ACTIVO, SEGMENTO_INACTIVO } from '@/lib/segmentos'
 import { cn } from '@/lib/utils'
 import { ApiError } from '@/services/api'
 import { inventarioService } from '@/services/inventarioService'
@@ -139,7 +140,7 @@ export function FormularioElemento({ onRegistrado }: { onRegistrado: (elemento: 
         <span id="inventario-propiedad-etiqueta" className="text-sm font-semibold">
           Propiedad
         </span>
-        <div role="group" aria-labelledby="inventario-propiedad-etiqueta" className="flex rounded-[10px] bg-chip p-[3px]">
+        <div role="group" aria-labelledby="inventario-propiedad-etiqueta" className={GRUPO_SEGMENTOS}>
           {(
             [
               [true, 'Propio'],
@@ -154,8 +155,9 @@ export function FormularioElemento({ onRegistrado }: { onRegistrado: (elemento: 
               disabled={enviando || (!valor && !puedeAlquilar)}
               title={!valor && !puedeAlquilar ? 'Solo se alquila mobiliario y vajilla' : undefined}
               className={cn(
-                'h-9 flex-1 cursor-pointer rounded-lg text-[13.5px] font-bold outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
-                esPropio === valor ? 'bg-card text-foreground shadow-sm dark:bg-input' : 'text-subtle',
+                SEGMENTO,
+                'h-9 flex-1 text-[13.5px] disabled:cursor-not-allowed disabled:opacity-40',
+                esPropio === valor ? SEGMENTO_ACTIVO : SEGMENTO_INACTIVO,
               )}
             >
               {etiqueta}

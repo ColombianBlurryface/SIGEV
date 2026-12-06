@@ -24,6 +24,7 @@ import { Card } from '@/components/ui/card'
 import { FechaLimiteRecurso } from '@/components/eventos/FechaLimiteRecurso'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatearNumero } from '@/lib/formato'
+import { GRUPO_SEGMENTOS, SEGMENTO, SEGMENTO_ACTIVO, SEGMENTO_INACTIVO } from '@/lib/segmentos'
 import { cn } from '@/lib/utils'
 import { balanceService } from '@/services/balanceService'
 import type {
@@ -381,17 +382,12 @@ export function BalanceLogistico({
       {/* Selector de vista (HU-31 balance completo vs HU-35 solo faltantes) y filtro por categorías */}
       <div className="flex flex-col gap-2.5 border-t border-border pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div role="group" aria-label="Vista del balance" className="inline-flex rounded-[10px] bg-muted p-1">
+          <div role="group" aria-label="Vista del balance" className={GRUPO_SEGMENTOS}>
             <button
               type="button"
               aria-pressed={!soloFaltantes}
               onClick={() => setSoloFaltantes(false)}
-              className={cn(
-                'cursor-pointer rounded-[8px] px-3 py-1 text-xs font-bold transition-colors',
-                !soloFaltantes
-                  ? 'bg-card text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
+              className={cn(SEGMENTO, 'px-3 py-1.5 text-xs', !soloFaltantes ? SEGMENTO_ACTIVO : SEGMENTO_INACTIVO)}
             >
               Todos ({resumen.total_recursos})
             </button>
@@ -400,10 +396,9 @@ export function BalanceLogistico({
               aria-pressed={soloFaltantes}
               onClick={() => setSoloFaltantes(true)}
               className={cn(
-                'flex cursor-pointer items-center gap-1.5 rounded-[8px] px-3 py-1 text-xs font-bold transition-colors',
-                soloFaltantes
-                  ? 'bg-warning-soft text-warning-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
+                SEGMENTO,
+                'flex items-center gap-1.5 px-3 py-1.5 text-xs',
+                soloFaltantes ? 'bg-warning-foreground text-card' : SEGMENTO_INACTIVO,
               )}
             >
               <AlertCircle aria-hidden="true" className="size-3.5" />

@@ -1,5 +1,5 @@
 /**
- * Estilos del botón según su variante (principal, secundario, fantasma, peligro) y tamaño.
+ * Estilos del botón según su variante (principal, secundario, fantasma, peligro, avanzar y volver) y tamaño.
  * Está separado de button.tsx para poder dar estilo de botón también a enlaces (<Link>).
  */
 import { cva } from 'class-variance-authority'
@@ -13,6 +13,9 @@ export const buttonVariants = cva(
         secondary: 'border border-input bg-card text-foreground hover:bg-muted',
         ghost: 'text-primary hover:bg-accent',
         destructive: 'bg-destructive text-primary-foreground hover:opacity-90',
+        // Moverse entre los pasos de un asistente: «Siguiente» (relleno) y «Atrás» (con borde)
+        siguiente: 'bg-navegacion text-navegacion-foreground hover:bg-navegacion-hover',
+        atras: 'border-[1.5px] border-navegacion bg-card text-navegacion hover:bg-navegacion-soft',
       },
       size: {
         default: 'h-11 px-5 text-[15px]',

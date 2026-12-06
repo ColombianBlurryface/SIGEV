@@ -6,7 +6,7 @@
  * bebidas · Mobiliario · Servicios · Personal · Costo. Son los mismos bloques de antes: solo cambia dónde y cómo se muestran.
  */
 import { describirHorario } from '@/lib/horario'
-import { AlertCircle, ChefHat, Layers, LoaderCircle, Pencil, RotateCw, Users, X } from 'lucide-react'
+import { AlertCircle, Armchair, Check, ChefHat, CircleDollarSign, FileText, Layers, LoaderCircle, Music, Pencil, RotateCw, Users, Utensils, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Alert } from '@/components/ui/alert'
@@ -177,13 +177,41 @@ function agruparRequerimientos(detalle: EventoDetalle) {
 // Pestañas de la ventana, en orden
 type Pestana = 'datos' | 'alimentos' | 'mobiliario' | 'servicios' | 'personal' | 'costo'
 
-const PESTANAS: { id: Pestana; etiqueta: string }[] = [
-  { id: 'datos', etiqueta: 'Datos' },
-  { id: 'alimentos', etiqueta: 'Alimentos y bebidas' },
-  { id: 'mobiliario', etiqueta: 'Mobiliario' },
-  { id: 'servicios', etiqueta: 'Servicios' },
-  { id: 'personal', etiqueta: 'Personal' },
-  { id: 'costo', etiqueta: 'Costo' },
+// Cada una tiene su color: las de requerimientos usan el de su categoría y las demás el principal
+interface ColoresPestana {
+  activa: string
+  iconoActivo: string
+  icono: string
+}
+
+const PRINCIPAL: ColoresPestana = {
+  activa: 'border-primary bg-accent text-accent-foreground',
+  iconoActivo: 'bg-primary text-primary-foreground',
+  icono: 'bg-accent text-accent-foreground',
+}
+
+const PESTANAS: { id: Pestana; etiqueta: string; icono: LucideIcon; colores: ColoresPestana }[] = [
+  { id: 'datos', etiqueta: 'Datos', icono: FileText, colores: PRINCIPAL },
+  {
+    id: 'alimentos',
+    etiqueta: 'Alimentos y bebidas',
+    icono: Utensils,
+    colores: { activa: 'border-alimentos bg-alimentos-soft text-alimentos', iconoActivo: 'bg-alimentos text-card', icono: 'bg-alimentos-soft text-alimentos' },
+  },
+  {
+    id: 'mobiliario',
+    etiqueta: 'Mobiliario',
+    icono: Armchair,
+    colores: { activa: 'border-mobiliario bg-mobiliario-soft text-mobiliario', iconoActivo: 'bg-mobiliario text-card', icono: 'bg-mobiliario-soft text-mobiliario' },
+  },
+  {
+    id: 'servicios',
+    etiqueta: 'Servicios',
+    icono: Music,
+    colores: { activa: 'border-servicios bg-servicios-soft text-servicios', iconoActivo: 'bg-servicios text-card', icono: 'bg-servicios-soft text-servicios' },
+  },
+  { id: 'personal', etiqueta: 'Personal', icono: Users, colores: PRINCIPAL },
+  { id: 'costo', etiqueta: 'Costo', icono: CircleDollarSign, colores: PRINCIPAL },
 ]
 
 // Secciones de requerimientos que muestra cada pestaña (las bebidas se dividen en generales y bar de coctelería, HU-13)
@@ -395,9 +423,11 @@ export function DetalleEvento({ evento, onCerrar, onCambio }: { evento: EventoLi
       </header>
 
       <div role="tablist" aria-label="Secciones del evento" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3 sm:px-5">
-        {PESTANAS.map(({ id, etiqueta }, indice) => {
+        {PESTANAS.map(({ id, etiqueta, icono: Icono, colores }, indice) => {
           const seleccionada = id === activa
           const cantidad = conteo(id)
+          // Una pestaña de requerimientos sin ítems se ve apagada, para saber qué quedó sin agregar
+          const vacia = id in SECCIONES_DE && cantidad === 0
           return (
             <button
               key={id}
@@ -413,13 +443,25 @@ export function DetalleEvento({ evento, onCerrar, onCambio }: { evento: EventoLi
               onClick={() => setActiva(id)}
               onKeyDown={(e) => moverPestana(e, indice)}
               className={cn(
-                '-mb-px flex h-12 shrink-0 cursor-pointer items-center gap-2 border-b-[3px] px-3 text-[14.5px] font-bold whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset',
-                seleccionada ? 'border-primary text-foreground' : 'border-transparent text-subtle hover:text-foreground',
+                '-mb-px flex h-[52px] shrink-0 cursor-pointer items-center gap-2 rounded-t-[10px] border-b-4 px-3 text-[14.5px] font-bold whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset',
+                seleccionada ? colores.activa : cn('border-transparent hover:bg-muted', vacia ? 'text-muted-foreground' : 'text-foreground'),
               )}
             >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'flex size-7 items-center justify-center rounded-lg',
+                  seleccionada ? colores.iconoActivo : vacia ? 'bg-chip text-muted-foreground' : colores.icono,
+                )}
+              >
+                <Icono className="size-4" />
+              </span>
               {etiqueta}
               {cantidad !== null && cantidad > 0 && (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-chip px-1.5 text-xs text-subtle">{cantidad}</span>
+                <span className="flex h-[22px] items-center gap-0.5 rounded-full bg-success-soft px-1.5 text-xs text-success-foreground">
+                  <Check aria-hidden="true" className="size-3" strokeWidth={3} />
+                  {cantidad}
+                </span>
               )}
             </button>
           )

@@ -344,6 +344,18 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 👀 Los servicios ya no se pueden marcar como «Listo» ni tener fecha límite en el balance (lo que se hubiera puesto antes se borra al abrirlo). Avisar a Jhon (HU-31).
 - [ ] 👀 Probado primero en QA y después en producción.
 
+### Mejora · Distinguir las pestañas de requerimientos y los botones de navegación
+
+> **Sin SQL.** Solo cambia la apariencia de las pestañas y selectores y de los botones «Atrás» y «Siguiente».
+
+- [ ] 🤖👀 **Pestaña abierta:** tiene fondo y línea del color de su apartado (alimentos, bebidas, mobiliario, servicios) y se distingue de las otras tres.
+- [ ] 🤖👀 **Llenas y vacías:** cada pestaña dice «Sin agregar» o cuántos ítems tiene, con un chulo verde; las vacías se ven en gris. Al agregar o quitar, cambia al momento.
+- [ ] 🤖👀 **Botones:** «Siguiente» (relleno) y «Atrás» (con borde) son verde azulado, distinto del azul de «Agregar» y «Guardar».
+- [ ] 🤖👀 **Detalle del evento:** la pestaña abierta se pinta; Mobiliario, Servicios y Alimentos y bebidas muestran cuántos ítems tienen y, si no tienen, se ven apagadas.
+- [ ] 🤖👀 **Selectores:** en Inventario (acción y propiedad), Bebidas (tipo y forma de consumo) y el balance (Todos / Solo faltantes) la opción elegida queda rellena.
+- [ ] 👀 Revisar en modo claro, en modo oscuro y en el celular (las pestañas quedan de a dos por fila).
+- [ ] 👀 Probado primero en QA y después en producción.
+
 ### DEF-03 · Conservar lo escrito en el formulario de servicios (HU-05, RF-06)
 
 > **Sin SQL.**
