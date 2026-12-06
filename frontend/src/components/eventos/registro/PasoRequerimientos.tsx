@@ -73,9 +73,14 @@ export function PasoRequerimientos({ asistentes, duracionHoras, requerimientos, 
 
   const agregarAlimento = (alimento: AlimentoAgregado) =>
     onCambio({ ...requerimientos, alimentos: [...requerimientos.alimentos, alimento] })
+  // Editar reemplaza la línea en su mismo sitio; todo lo demás (subtotales, resumen y lo que se guarda) sale de esta lista
+  const editarAlimento = (cambiado: AlimentoAgregado) =>
+    onCambio({ ...requerimientos, alimentos: requerimientos.alimentos.map((a) => (a.producto.id === cambiado.producto.id ? cambiado : a)) })
   const quitarAlimento = (productoId: number) =>
     onCambio({ ...requerimientos, alimentos: requerimientos.alimentos.filter((a) => a.producto.id !== productoId) })
   const agregarBebida = (bebida: BebidaAgregada) => onCambio({ ...requerimientos, bebidas: [...requerimientos.bebidas, bebida] })
+  const editarBebida = (cambiada: BebidaAgregada) =>
+    onCambio({ ...requerimientos, bebidas: requerimientos.bebidas.map((b) => (b.producto.id === cambiada.producto.id ? cambiada : b)) })
   const quitarBebida = (productoId: number) =>
     onCambio({ ...requerimientos, bebidas: requerimientos.bebidas.filter((b) => b.producto.id !== productoId) })
   // Un mismo elemento del inventario no se repite: si ya está, se suma la cantidad a la línea existente
@@ -88,10 +93,14 @@ export function PasoRequerimientos({ asistentes, duracionHoras, requerimientos, 
       : [...requerimientos.mobiliario, item]
     onCambio({ ...requerimientos, mobiliario })
   }
+  const editarMobiliario = (cambiado: MobiliarioAgregado) =>
+    onCambio({ ...requerimientos, mobiliario: requerimientos.mobiliario.map((m) => (m.id === cambiado.id ? cambiado : m)) })
   const quitarMobiliario = (id: string) =>
     onCambio({ ...requerimientos, mobiliario: requerimientos.mobiliario.filter((m) => m.id !== id) })
   const agregarServicio = (servicio: ServicioAgregado) =>
     onCambio({ ...requerimientos, servicios: [...requerimientos.servicios, servicio] })
+  const editarServicio = (cambiado: ServicioAgregado) =>
+    onCambio({ ...requerimientos, servicios: requerimientos.servicios.map((s) => (s.id === cambiado.id ? cambiado : s)) })
   const quitarServicio = (id: string) =>
     onCambio({ ...requerimientos, servicios: requerimientos.servicios.filter((s) => s.id !== id) })
 
@@ -104,7 +113,7 @@ export function PasoRequerimientos({ asistentes, duracionHoras, requerimientos, 
             {serviciosExcedidos
               .map((s) => `${etiquetaServicio(s.tipo)} (${describirHoras(s.horas ?? 0)})`)
               .join(', ')}
-            . Corrige sus horas o quítalos en la pestaña Servicios adicionales para poder continuar.
+            . Edita sus horas o quítalos en la pestaña Servicios adicionales para poder continuar.
           </Alert>
         )}
         <div role="tablist" aria-label="Tipo de requerimiento" className="grid grid-cols-2 border-b border-border sm:grid-cols-4">
@@ -165,6 +174,7 @@ export function PasoRequerimientos({ asistentes, duracionHoras, requerimientos, 
             asistentes={asistentes}
             alimentos={requerimientos.alimentos}
             onAgregar={agregarAlimento}
+            onEditar={editarAlimento}
             onQuitar={quitarAlimento}
           />
         </div>
@@ -180,6 +190,7 @@ export function PasoRequerimientos({ asistentes, duracionHoras, requerimientos, 
             asistentes={asistentes}
             bebidas={requerimientos.bebidas}
             onAgregar={agregarBebida}
+            onEditar={editarBebida}
             onQuitar={quitarBebida}
           />
         </div>
@@ -195,6 +206,7 @@ export function PasoRequerimientos({ asistentes, duracionHoras, requerimientos, 
             asistentes={asistentes}
             mobiliario={requerimientos.mobiliario}
             onAgregar={agregarMobiliario}
+            onEditar={editarMobiliario}
             onQuitar={quitarMobiliario}
           />
         </div>
@@ -210,6 +222,7 @@ export function PasoRequerimientos({ asistentes, duracionHoras, requerimientos, 
             servicios={requerimientos.servicios}
             duracionHoras={duracionHoras}
             onAgregar={agregarServicio}
+            onEditar={editarServicio}
             onQuitar={quitarServicio}
           />
         </div>

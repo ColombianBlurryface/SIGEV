@@ -6,7 +6,7 @@
  * que alquilar. Lo que no está en el inventario se agrega como "Otro" y va todo a alquiler.
  * No tiene costo automático; se guarda como requerimiento adicional de tipo "mobiliario".
  */
-import { Info, Plus, RotateCw, Trash2, Users } from 'lucide-react'
+import { Info, Plus, RotateCw, Users } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { AvisoAlquiler, OrigenBadge } from '@/components/eventos/AlquilerMobiliario'
@@ -19,35 +19,39 @@ import { Select } from '@/components/ui/select'
 import { useInventario } from '@/hooks/useInventario'
 import { useUmbralAlquiler } from '@/hooks/useUmbralAlquiler'
 import { repartirMobiliario, totalAlquilar } from '@/lib/alquiler'
-import { MAXIMO_POR_CATEGORIA } from '@/lib/inventario'
 import { formatearNumero } from '@/lib/formato'
+import { errorCantidadMobiliario, MAXIMO_MOBILIARIO, MENSAJE_DESCRIBE_ELEMENTO } from '@/lib/reglasMobiliario'
 import { cn } from '@/lib/utils'
 import type { MobiliarioAgregado } from '@/types/registro'
+import { AccionesFila } from './EdicionEnFila'
+import { EditarMobiliario } from './EditarMobiliario'
 
 // Tabla en pantallas medianas y grandes; en celular cada elemento es una tarjeta con sus datos etiquetados
 const COLUMNAS =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 md:grid-cols-[minmax(0,1fr)_84px_84px_96px_36px]'
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 md:grid-cols-[minmax(0,1fr)_84px_84px_96px_68px]'
 const CELDA =
   'before:mr-1 before:text-muted-foreground before:content-[attr(data-etiqueta)] md:text-right md:before:content-none'
 
 // Valor del <select> para lo que no está en el inventario
 const OPCION_OTRO = 'otro'
-const MAXIMO_MOBILIARIO = MAXIMO_POR_CATEGORIA.Mobiliario
 
 interface PestanaMobiliarioProps {
   asistentes: number
   mobiliario: MobiliarioAgregado[]
   onAgregar: (item: MobiliarioAgregado) => void
+  onEditar: (item: MobiliarioAgregado) => void
   onQuitar: (id: string) => void
 }
 
-export function PestanaMobiliario({ asistentes, mobiliario, onAgregar, onQuitar }: PestanaMobiliarioProps) {
+export function PestanaMobiliario({ asistentes, mobiliario, onAgregar, onEditar, onQuitar }: PestanaMobiliarioProps) {
   const inventario = useInventario()
   const umbral = useUmbralAlquiler()
   const [seleccion, setSeleccion] = useState('')
   const [referencia, setReferencia] = useState('')
   const [cantidad, setCantidad] = useState('')
   const [errorForm, setErrorForm] = useState<string | null>(null)
+  // Línea abierta para editar (solo una a la vez)
+  const [editando, setEditando] = useState<string | null>(null)
 
   const elementosMobiliario = inventario.elementos.filter((e) => e.categoria_inventario === 'Mobiliario')
   const esOtro = seleccion === OPCION_OTRO
@@ -63,12 +67,9 @@ export function PestanaMobiliario({ asistentes, mobiliario, onAgregar, onQuitar 
     const cantidadNumero = Number(cantidad)
 
     if (!seleccion) return setErrorForm('Selecciona un elemento del inventario o «Otro».')
-    if (esOtro && !referencia.trim()) return setErrorForm('Describe el elemento que no está en el inventario.')
-    if (!Number.isInteger(cantidadNumero) || cantidadNumero < 1) return setErrorForm('La cantidad debe ser un número entero mayor a 0.')
-    // RN-17: lo que se pide (y por tanto lo que se podría alquilar) no pasa del máximo por elemento de mobiliario
-    if (cantidadNumero > MAXIMO_MOBILIARIO) {
-      return setErrorForm(`La cantidad máxima por elemento de mobiliario es ${formatearNumero(MAXIMO_MOBILIARIO)} unidades.`)
-    }
+    if (esOtro && !referencia.trim()) return setErrorForm(MENSAJE_DESCRIBE_ELEMENTO)
+    const errorCantidad = errorCantidadMobiliario(cantidad)
+    if (errorCantidad) return setErrorForm(errorCantidad)
 
     onAgregar({
       id: crypto.randomUUID(),
@@ -211,49 +212,62 @@ export function PestanaMobiliario({ asistentes, mobiliario, onAgregar, onQuitar 
             <p className="px-[18px] py-8 text-center text-sm text-subtle">Todavía no has agregado mobiliario a este evento.</p>
           ) : (
             <ul>
-              {lineas.map(({ item, reparto }) => (
-                <li key={item.id} className={`${COLUMNAS} border-b border-border px-[18px] py-3 text-sm`}>
-                  <span className="flex min-w-0 flex-col gap-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="truncate font-bold" title={item.elemento}>
-                        {item.elemento}
+              {lineas.map(({ item, reparto }) =>
+                editando === item.id ? (
+                  <li key={item.id} className="border-b border-border">
+                    {/* Si mientras tanto se le suman unidades desde arriba, la edición vuelve a empezar con el total */}
+                    <EditarMobiliario
+                      key={item.cantidad}
+                      item={item}
+                      asistentes={asistentes}
+                      onGuardar={(cambiado) => {
+                        onEditar(cambiado)
+                        setEditando(null)
+                      }}
+                      onCancelar={() => setEditando(null)}
+                    />
+                  </li>
+                ) : (
+                  <li key={item.id} className={`${COLUMNAS} border-b border-border px-[18px] py-3 text-sm`}>
+                    <span className="flex min-w-0 flex-col gap-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="min-w-0 font-bold break-words">
+                          {item.elemento}
+                        </span>
+                        <OrigenBadge reparto={reparto} />
                       </span>
-                      <OrigenBadge reparto={reparto} />
+                      <span className="text-xs break-words text-muted-foreground">
+                        {item.productoId === null
+                          ? 'No está en el inventario'
+                          : item.alquilado
+                            ? 'Elemento alquilado a un proveedor'
+                            : `${formatearNumero(item.disponible ?? 0)} en inventario`}
+                        {item.referencia && ` · ${item.referencia}`}
+                      </span>
                     </span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {item.productoId === null
-                        ? 'No está en el inventario'
-                        : item.alquilado
-                          ? 'Elemento alquilado a un proveedor'
-                          : `${formatearNumero(item.disponible ?? 0)} en inventario`}
-                      {item.referencia && ` · ${item.referencia}`}
+                    <span className="col-span-2 row-start-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] md:contents md:text-sm">
+                      <span data-etiqueta="Requerido:" className={`${CELDA} font-bold`}>
+                        {formatearNumero(item.cantidad)}
+                      </span>
+                      <span data-etiqueta="Propias:" className={`${CELDA} text-subtle`}>
+                        {formatearNumero(reparto.propias)}
+                      </span>
+                      <span
+                        data-etiqueta="A alquilar:"
+                        className={cn(CELDA, reparto.alquilar > 0 ? 'font-bold text-warning-foreground' : 'text-subtle')}
+                      >
+                        {formatearNumero(reparto.alquilar)}
+                      </span>
                     </span>
-                  </span>
-                  <span className="col-span-2 row-start-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] md:contents md:text-sm">
-                    <span data-etiqueta="Requerido:" className={`${CELDA} font-bold`}>
-                      {formatearNumero(item.cantidad)}
-                    </span>
-                    <span data-etiqueta="Propias:" className={`${CELDA} text-subtle`}>
-                      {formatearNumero(reparto.propias)}
-                    </span>
-                    <span
-                      data-etiqueta="A alquilar:"
-                      className={cn(CELDA, reparto.alquilar > 0 ? 'font-bold text-warning-foreground' : 'text-subtle')}
-                    >
-                      {formatearNumero(reparto.alquilar)}
-                    </span>
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => onQuitar(item.id)}
-                    aria-label={`Quitar ${item.elemento}`}
-                    className="col-start-2 row-start-1 size-8 text-muted-foreground md:col-start-auto md:row-start-auto"
-                  >
-                    <Trash2 className="!size-4" />
-                  </Button>
-                </li>
-              ))}
+                    <AccionesFila
+                      nombre={item.elemento}
+                      onEditar={() => setEditando(item.id)}
+                      onQuitar={() => onQuitar(item.id)}
+                      className="col-start-2 row-start-1 md:col-start-auto md:row-start-auto"
+                    />
+                  </li>
+                ),
+              )}
             </ul>
           )}
 

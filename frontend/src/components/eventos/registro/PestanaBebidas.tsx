@@ -9,38 +9,44 @@
  * - Individual por persona: se indican las unidades por persona (ej. 2 cervezas).
  * - Compartida por botella: se calcula con el volumen de la botella y el tamaño de cada porción.
  */
-import { Calculator, Plus, RotateCw, Trash2 } from 'lucide-react'
+import { Calculator, Plus, RotateCw } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FormField } from '@/components/ui/form-field'
-import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCatalogo } from '@/hooks/useCatalogo'
 import { calcularProducto } from '@/lib/calculos'
 import { ORDEN_TIPOS_BEBIDA, TIPOS_BEBIDA, type TipoBebida } from '@/lib/categorias'
 import { formatearMoneda, formatearNumero } from '@/lib/formato'
-import { PRECIO_MAX } from '@/lib/limites'
-import { esUnidadesPorPersonaValida, MENSAJE_UNIDADES_POR_PERSONA } from '@/lib/reglasBebidas'
+import {
+  describirCalculoBebida,
+  errorPrecioEvento,
+  esUnidadesPorPersonaValida,
+  leerPrecioEvento,
+  MENSAJE_UNIDADES_POR_PERSONA,
+} from '@/lib/reglasBebidas'
 import { GRUPO_SEGMENTOS, SEGMENTO, SEGMENTO_INACTIVO } from '@/lib/segmentos'
 import { cn } from '@/lib/utils'
 import { CalculadoraCocteles } from '@/components/catalogo/CalculadoraCocteles'
 import type { ProductoCatalogo } from '@/types/catalogo'
 import type { BebidaAgregada } from '@/types/registro'
+import { CampoPrecioBebida, CampoUnidadesPersona, DatoBotella } from './CamposRequerimiento'
+import { AccionesFila } from './EdicionEnFila'
+import { EditarBebida } from './EditarBebida'
 
 type ModoConsumo = 'individual' | 'compartida'
 
 // Tabla cuando hay ancho suficiente; si no (celular, o al lado del resumen), cada bebida es una tarjeta con sus datos
 // etiquetados. Depende del ancho de la tabla, no del de la pantalla.
 const COLUMNAS =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 @[44rem]:grid-cols-[minmax(0,1fr)_92px_104px_80px_92px_104px_36px]'
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 @[48rem]:grid-cols-[minmax(0,1fr)_92px_104px_80px_92px_104px_68px]'
 const CELDA =
-  'before:mr-1 before:text-muted-foreground before:content-[attr(data-etiqueta)] @[44rem]:text-right @[44rem]:before:content-none'
+  'before:mr-1 before:text-muted-foreground before:content-[attr(data-etiqueta)] @[48rem]:text-right @[48rem]:before:content-none'
 
 const modoDe = (p: ProductoCatalogo): ModoConsumo => (p.tipo_calculo === 'botella_compartida' ? 'compartida' : 'individual')
-const porcionesPorBotella = (p: ProductoCatalogo) => Number(p.volumen_botella_ml) / Number(p.tamano_porcion_ml)
 
 function describirConsumo(bebida: BebidaAgregada) {
   return modoDe(bebida.producto) === 'compartida'
@@ -52,10 +58,11 @@ interface PestanaBebidasProps {
   asistentes: number
   bebidas: BebidaAgregada[]
   onAgregar: (bebida: BebidaAgregada) => void
+  onEditar: (bebida: BebidaAgregada) => void
   onQuitar: (productoId: number) => void
 }
 
-export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: PestanaBebidasProps) {
+export function PestanaBebidas({ asistentes, bebidas, onAgregar, onEditar, onQuitar }: PestanaBebidasProps) {
   const { productos, cargando, error, recargar } = useCatalogo()
   const [tipo, setTipo] = useState<TipoBebida>('bebida_general')
   const [modo, setModo] = useState<ModoConsumo>('individual')
@@ -64,22 +71,17 @@ export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: Pes
   // Valor unitario de esta bebida en este evento (QA-04). Vacío = sin valor: el catálogo puede no traer precio
   const [precio, setPrecio] = useState('')
   const [errorForm, setErrorForm] = useState<string | null>(null)
+  // Bebida cuya fila está abierta para editar (solo una a la vez)
+  const [editando, setEditando] = useState<number | null>(null)
 
   const agregadas = new Set(bebidas.map((b) => b.producto.id))
   // Solo se ofrecen productos del grupo elegido: nunca se mezclan generales con coctelería
   const disponibles = productos.filter((p) => p.clasificacion === tipo && modoDe(p) === modo && !agregadas.has(p.id))
   const bebidasDelTipo = bebidas.filter((b) => b.producto.clasificacion === tipo)
   const productoCatalogo = productos.find((p) => p.id === Number(productoId)) ?? null
-  const precioNumero = precio.trim() === '' ? 0 : Number(precio)
-  const precioValido = Number.isFinite(precioNumero) && precioNumero >= 0 && precioNumero <= PRECIO_MAX
-  const errorPrecio =
-    precio.trim() === '' || precioValido
-      ? undefined
-      : precioNumero > PRECIO_MAX
-        ? `El valor no puede pasar de $${formatearNumero(PRECIO_MAX)}.`
-        : 'El valor unitario debe ser 0 o más.'
+  const errorPrecio = errorPrecioEvento(precio)
   // Con el valor escrito en el evento, todos los cálculos (vista previa, subtotal y resumen) usan ese precio
-  const producto = productoCatalogo ? { ...productoCatalogo, precio_unitario: String(precioValido ? precioNumero : 0) } : null
+  const producto = productoCatalogo ? { ...productoCatalogo, precio_unitario: String(errorPrecio ? 0 : leerPrecioEvento(precio)) } : null
   // RF-22, RN-15: las unidades por persona de una bebida individual son un entero de 1 a 10
   const unidadesNumero = Number(unidades)
   const unidadesValidas = esUnidadesPorPersonaValida(unidades)
@@ -129,7 +131,7 @@ export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: Pes
     evento.preventDefault()
     if (!producto) return setErrorForm('Selecciona una bebida del catálogo.')
     if (modo === 'individual' && !unidadesValidas) return setErrorForm(MENSAJE_UNIDADES_POR_PERSONA)
-    if (!precioValido) return setErrorForm(errorPrecio ?? 'El valor unitario debe ser 0 o más.')
+    if (errorPrecio) return setErrorForm(errorPrecio)
 
     onAgregar({ producto, porcion: porcionEnvio })
     setProductoId('')
@@ -138,15 +140,10 @@ export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: Pes
     setErrorForm(null)
   }
 
-  let textoCalculo = 'Elige una bebida para ver la cantidad calculada con el margen del 10%.'
-  if (vistaPrevia && producto) {
-    const base =
-      modo === 'compartida'
-        ? `${formatearNumero(porcionesPorBotella(producto))} porciones por botella → ${formatearNumero(vistaPrevia.neto)} botellas netas`
-        : `${formatearNumero(asistentes)} asistentes × ${formatearNumero(unidadesNumero)} = ${formatearNumero(vistaPrevia.neto)} und netas`
-    const costo = precioNumero > 0 ? formatearMoneda(vistaPrevia.costo) : 'sin valor unitario'
-    textoCalculo = `${base} · ${formatearNumero(vistaPrevia.conMargen)} ${vistaPrevia.unidad} con margen · ${costo}`
-  }
+  const textoCalculo =
+    vistaPrevia && producto
+      ? describirCalculoBebida(producto, porcionEnvio, asistentes)
+      : 'Elige una bebida para ver la cantidad calculada con el margen del 10%.'
 
   return (
     <div className="flex flex-col gap-4">
@@ -264,66 +261,33 @@ export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: Pes
                   </FormField>
 
                   {modo === 'individual' ? (
-                    <FormField
+                    <CampoUnidadesPersona
                       id="bebida-unidades"
-                      label={tipo === 'bar_cocteleria' ? 'Cócteles por persona' : 'Unidades por persona'}
-                      hint="Número entero de 1 a 10"
-                      error={unidades.trim() !== '' && !unidadesValidas ? MENSAJE_UNIDADES_POR_PERSONA : undefined}
-                    >
-                      <Input
-                        id="bebida-unidades"
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={3}
-                        value={unidades}
-                        onChange={(e) => {
-                          setUnidades(e.target.value)
-                          setErrorForm(null)
-                        }}
-                        disabled={!producto}
-                        aria-invalid={unidades.trim() !== '' && !unidadesValidas}
-                        aria-describedby={unidades.trim() !== '' && !unidadesValidas ? 'bebida-unidades-error' : undefined}
-                      />
-                    </FormField>
+                      etiqueta={tipo === 'bar_cocteleria' ? 'Cócteles por persona' : 'Unidades por persona'}
+                      valor={unidades}
+                      onCambio={(valor) => {
+                        setUnidades(valor)
+                        setErrorForm(null)
+                      }}
+                      disabled={!producto}
+                    />
                   ) : (
-                    <div className="flex flex-col gap-2">
-                      <span className="text-sm font-semibold">Botella / porción</span>
-                      <span className="flex h-12 items-center rounded-[10px] bg-muted px-3.5 text-[15px] font-semibold text-subtle">
-                        {producto
-                          ? `${formatearNumero(producto.volumen_botella_ml)} ml / ${formatearNumero(producto.tamano_porcion_ml)} ml`
-                          : '—'}
-                      </span>
-                    </div>
+                    <DatoBotella
+                      volumen={producto ? formatearNumero(producto.volumen_botella_ml) : undefined}
+                      porcion={producto ? formatearNumero(producto.tamano_porcion_ml) : undefined}
+                    />
                   )}
 
-                  <FormField
+                  <CampoPrecioBebida
                     id="bebida-precio"
-                    label={modo === 'compartida' ? 'Valor por botella' : 'Valor unitario'}
-                    error={errorPrecio}
-                  >
-                    <div className="relative">
-                      <span aria-hidden="true" className="pointer-events-none absolute top-3.5 left-3.5 text-sm text-muted-foreground">
-                        $
-                      </span>
-                      <Input
-                        id="bebida-precio"
-                        type="number"
-                        min={0}
-                        max={PRECIO_MAX}
-                        step="any"
-                        inputMode="decimal"
-                        aria-invalid={Boolean(errorPrecio)}
-                        value={precio}
-                        onChange={(e) => {
-                          setPrecio(e.target.value)
-                          setErrorForm(null)
-                        }}
-                        placeholder="Opcional"
-                        disabled={!productoCatalogo}
-                        className="pl-8"
-                      />
-                    </div>
-                  </FormField>
+                    etiqueta={modo === 'compartida' ? 'Valor por botella' : 'Valor unitario'}
+                    valor={precio}
+                    onCambio={(valor) => {
+                      setPrecio(valor)
+                      setErrorForm(null)
+                    }}
+                    disabled={!productoCatalogo}
+                  />
                 </div>
 
                 {errorForm && <Alert variant="error">{errorForm}</Alert>}
@@ -349,7 +313,7 @@ export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: Pes
 
       <Card className="@container overflow-hidden rounded-[14px]">
         <div
-          className={`${COLUMNAS} hidden border-b border-border bg-muted px-[18px] py-3 text-[11.5px] font-bold tracking-[0.04em] text-muted-foreground uppercase @[44rem]:grid`}
+          className={`${COLUMNAS} hidden border-b border-border bg-muted px-[18px] py-3 text-[11.5px] font-bold tracking-[0.04em] text-muted-foreground uppercase @[48rem]:grid`}
         >
           <span>Bebida</span>
           <span>Tipo</span>
@@ -367,6 +331,21 @@ export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: Pes
         ) : (
           <ul>
             {bebidasDelTipo.map((bebida) => {
+              if (editando === bebida.producto.id) {
+                return (
+                  <li key={bebida.producto.id} className="border-b border-border">
+                    <EditarBebida
+                      bebida={bebida}
+                      asistentes={asistentes}
+                      onGuardar={(cambiada) => {
+                        onEditar(cambiada)
+                        setEditando(null)
+                      }}
+                      onCancelar={() => setEditando(null)}
+                    />
+                  </li>
+                )
+              }
               const calculo = calcularProducto(bebida.producto, bebida.porcion, asistentes)
               const unidadCorta = calculo.unidad === 'botellas' ? 'bot.' : 'und'
               return (
@@ -374,11 +353,11 @@ export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: Pes
                   <span className="truncate font-bold" title={bebida.producto.nombre}>
                     {bebida.producto.nombre}
                   </span>
-                  <span className="col-span-2 row-start-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] @[44rem]:contents @[44rem]:text-sm">
-                    <span data-etiqueta="Tipo:" className={cn(CELDA, 'text-subtle @[44rem]:text-left')}>
+                  <span className="col-span-2 row-start-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] @[48rem]:contents @[48rem]:text-sm">
+                    <span data-etiqueta="Tipo:" className={cn(CELDA, 'text-subtle @[48rem]:text-left')}>
                       {modoDe(bebida.producto) === 'compartida' ? 'Compartida' : 'Individual'}
                     </span>
-                    <span data-etiqueta="Consumo:" className={cn(CELDA, 'text-subtle @[44rem]:text-left')}>
+                    <span data-etiqueta="Consumo:" className={cn(CELDA, 'text-subtle @[48rem]:text-left')}>
                       {describirConsumo(bebida)}
                     </span>
                     <span data-etiqueta="Neto:" className={CELDA}>
@@ -394,15 +373,12 @@ export function PestanaBebidas({ asistentes, bebidas, onAgregar, onQuitar }: Pes
                       {Number(bebida.producto.precio_unitario) === 0 ? 'Sin valor' : formatearMoneda(calculo.costo)}
                     </span>
                   </span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => onQuitar(bebida.producto.id)}
-                    aria-label={`Quitar ${bebida.producto.nombre}`}
-                    className="col-start-2 row-start-1 size-8 text-muted-foreground @[44rem]:col-start-auto @[44rem]:row-start-auto"
-                  >
-                    <Trash2 className="!size-4" />
-                  </Button>
+                  <AccionesFila
+                    nombre={bebida.producto.nombre}
+                    onEditar={() => setEditando(bebida.producto.id)}
+                    onQuitar={() => onQuitar(bebida.producto.id)}
+                    className="col-start-2 row-start-1 @[48rem]:col-start-auto @[48rem]:row-start-auto"
+                  />
                 </li>
               )
             })}

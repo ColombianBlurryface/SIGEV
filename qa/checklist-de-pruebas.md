@@ -357,6 +357,13 @@ QA_VIEWPORT=390x844 npm run regresion      # lo mismo en pantalla de celular (76
 - [ ] 👀 Revisar en modo claro, en modo oscuro y en el celular (las pestañas quedan de a dos por fila).
 - [ ] 👀 Probado primero en QA y después en producción.
 
+### Mejora · Editar lo ya agregado al evento
+
+- [ ] 🤖👀 **Lápiz en cada línea:** en crear y en editar evento, cada alimento, bebida, mobiliario y servicio agregado se edita en la misma fila, con «Guardar» y «Cancelar» (Esc también cancela).
+- [ ] 🤖 **Qué se edita:** porción y componentes; unidades por persona y valor (en la compartida, solo el valor); cantidad y notas o descripción del mobiliario; descripción, modalidad, tarifa, unidades, horas y notas del servicio. Para cambiar de producto o de tipo de servicio se quita y se agrega.
+- [ ] 🤖 **Mismas validaciones que al agregar:** 1 a 1.000 g, 1 a 10 unidades por persona, máximo 2.000 por línea de mobiliario, tarifa mayor que 0, 1 a 5 unidades por tipo de servicio (sin contar dos veces la línea que se edita) y horas dentro de la duración.
+- [ ] 🤖 **Recálculo:** al guardar el evento, cantidades y costos salen con los valores nuevos, sin líneas duplicadas.
+
 ### DEF-03 · Conservar lo escrito en el formulario de servicios (HU-05, RF-06)
 
 > **Sin SQL.**

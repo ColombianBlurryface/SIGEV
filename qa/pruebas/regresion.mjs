@@ -3607,6 +3607,100 @@ await t('Tablas angostas: a 1280 y 1024 px se leen los nombres del inventario (t
   } finally { await page.setViewportSize({ width: ANCHO, height: ALTO }) }
 })
 
+// ============ Edición de lo ya agregado ============
+grupo = 'Editar lo ya agregado al evento'
+{
+  const catalogo = (await api('/catalogo')).cuerpo.filter((x) => x.activo !== false)
+  const comida = catalogo.find((x) => x.tipo_calculo === 'porcion_persona')
+  const bebida = catalogo.find((x) => x.clasificacion === 'bebida_general' && x.tipo_calculo === 'unidad_persona')
+  const botella = catalogo.find((x) => x.clasificacion === 'bebida_general' && x.tipo_calculo === 'botella_compartida')
+  const carpa = 'Tarima para editar' + sufijo
+  const creado = await api('/eventos', { method: 'POST', body: {
+    nombre_evento: 'Editar agregados' + sufijo, fecha_evento: fechaLibre(), hora_inicio: '16:00', tipo_evento: 'Boda', duracion_horas: 5, asistentes: 100,
+    productos: [
+      { producto_id: comida.id, porcion_por_persona: 100 },
+      { producto_id: bebida.id, porcion_por_persona: 2, precio_unitario: 1000 },
+      { producto_id: botella.id, porcion_por_persona: Number(botella.porcion_por_persona), precio_unitario: 20000 },
+    ],
+    servicios_adicionales: [
+      { tipo: 'mobiliario', descripcion: carpa, cantidad: 10 },
+      { tipo: 'dj', descripcion: 'DJ de la recepción', tipo_cobro: 'por_servicio', valor_unitario: 100000, cantidad: 2 },
+      { tipo: 'dj', descripcion: 'DJ de la fiesta', tipo_cobro: 'por_servicio', valor_unitario: 100000, cantidad: 2 },
+    ],
+  } })
+  const id = creado.cuerpo?.evento?.id
+  const editor = (nombre) => page.getByRole('form', { name: `Editar ${nombre}`, exact: true })
+  const abrir = async (nombre) => { await page.getByRole('button', { name: `Editar ${nombre}`, exact: true }).click(); await editor(nombre).waitFor() }
+  const guardarFila = async (nombre) => editor(nombre).getByRole('button', { name: 'Guardar', exact: true }).click()
+  const sigueAbierto = async (nombre, mensaje) => { await guardarFila(nombre); await editor(nombre).getByText(mensaje).first().waitFor(); igual(await editor(nombre).count(), 1, 'se guardó con un valor inválido:') }
+  const cerrado = async (nombre) => editor(nombre).waitFor({ state: 'detached' })
+
+  await t('Alimento: se edita la porción en la misma fila, con las validaciones de agregar; «Cancelar» y Esc no cambian nada', async () => {
+    igual(creado.estado, 201, 'crear el evento:')
+    await page.goto(`${URL}/eventos/${id}/editar`); await aRequerimientos()
+    const n = comida.nombre, campo = () => editor(n).getByLabel('Porción por persona')
+    await abrir(n); igual(await campo().inputValue(), '100', 'porción cargada:')
+    await campo().fill('1500'); await sigueAbierto(n, /Máximo 1\.000 g por persona/)
+    await campo().fill('0'); await sigueAbierto(n, /al menos 1 g/)
+    await campo().fill('900'); await editor(n).getByRole('button', { name: 'Cancelar' }).click(); await cerrado(n)
+    await abrir(n); igual(await campo().inputValue(), '100', 'cancelar cambió la porción:')
+    await campo().fill('900'); await campo().press('Escape'); await cerrado(n)
+    await abrir(n); igual(await campo().inputValue(), '100', 'Esc cambió la porción:')
+    await campo().fill('150'); await editor(n).getByText(/15 kg netos → 16,5 kg con margen/).waitFor()
+    await guardarFila(n); await cerrado(n)
+    await page.locator('#panel-alimentos li').filter({ hasText: n }).getByText(/16,5 kg/).waitFor()
+  })
+  await t('Bebidas: se editan las unidades y el valor; en la compartida solo el valor, porque la porción viene del catálogo', async () => {
+    await pestana('Bebidas')
+    const n = bebida.nombre
+    await abrir(n)
+    await editor(n).getByLabel('Unidades por persona').fill('11'); await sigueAbierto(n, /número entero de 1 a 10/)
+    await editor(n).getByLabel('Unidades por persona').fill('2,5'); await sigueAbierto(n, /número entero de 1 a 10/)
+    await editor(n).getByLabel('Unidades por persona').fill('3')
+    await editor(n).getByLabel('Valor unitario').fill('-5'); await sigueAbierto(n, /0 o más/)
+    await editor(n).getByLabel('Valor unitario').fill('2000'); await guardarFila(n); await cerrado(n)
+    await abrir(botella.nombre)
+    igual(await editor(botella.nombre).getByLabel(/por persona/).count(), 0, 'la compartida pide unidades:')
+    await editor(botella.nombre).getByLabel('Valor por botella').fill('30000'); await guardarFila(botella.nombre); await cerrado(botella.nombre)
+  })
+  await t('Mobiliario: se edita la cantidad, con el tope por elemento', async () => {
+    await pestana('Mobiliario')
+    await abrir(carpa)
+    const campo = editor(carpa).getByLabel('Cantidad requerida')
+    await campo.fill('2001'); await sigueAbierto(carpa, /máxima por elemento de mobiliario es 2\.000/)
+    await campo.fill('1.5'); await sigueAbierto(carpa, /entero mayor a 0/)
+    await campo.fill('80'); await guardarFila(carpa); await cerrado(carpa)
+  })
+  await t('Servicios: al editar, las unidades de la propia línea no cuentan dos veces y las horas no pasan de la duración', async () => {
+    await pestana('Servicios')
+    const n = 'DJ: DJ de la recepción'
+    await abrir(n)
+    await editor(n).getByText(/esta línea puede tener hasta 3/).waitFor()
+    await editor(n).getByLabel('Unidades').fill('4'); await sigueAbierto(n, /esta puede tener hasta 3/)
+    await editor(n).getByLabel('Unidades').fill('3')
+    await editor(n).getByLabel('Tarifa / Valor unitario ($)').fill('0'); await sigueAbierto(n, /obligatoria y debe ser mayor a 0/)
+    await editor(n).getByLabel('Tarifa / Valor unitario ($)').fill('100000')
+    await editor(n).getByLabel('Modalidad de cobro').selectOption('por_hora')
+    await sigueAbierto(n, 'Indica las horas del servicio.')
+    await editor(n).getByLabel('Horas de servicio').fill('6'); await sigueAbierto(n, /no pueden superar la duración del evento \(5 h\)/)
+    await editor(n).getByLabel('Horas de servicio').fill('4'); await guardarFila(n); await cerrado(n)
+  })
+  await t('Al guardar el evento se recalcula todo con lo editado, sin borrar ni duplicar líneas', async () => {
+    await page.getByRole('button', { name: /^Siguiente/ }).click()
+    await page.getByRole('button', { name: 'Guardar cambios' }).click()
+    await page.waitForURL('**/eventos?evento=*')
+    const d = (await api(`/eventos/${id}`)).cuerpo
+    igual(d.productos_calculados.length, 3, 'productos:'); igual(d.servicios_adicionales.length, 3, 'requerimientos:')
+    const p = (x) => d.productos_calculados.find((y) => y.nombre === x.nombre)
+    igual(Number(p(comida).porcion_por_persona), 150, 'porción:'); igual(Number(p(comida).cantidad_con_margen), 16.5, 'comida con margen:')
+    igual(Number(p(bebida).porcion_por_persona), 3, 'unidades:'); igual(Number(p(bebida).cantidad_con_margen), 330, 'bebida con margen:'); igual(Number(p(bebida).costo_estimado), 660000, 'costo bebida:')
+    igual(Number(p(botella).costo_estimado), Number(p(botella).cantidad_con_margen) * 30000, 'costo botellas:')
+    const mob = d.servicios_adicionales.find((x) => x.tipo === 'mobiliario'); igual(Number(mob.cantidad), 80, 'mobiliario:')
+    const dj = d.servicios_adicionales.find((x) => x.descripcion === 'DJ de la recepción')
+    igual(Number(dj.cantidad), 3, 'unidades DJ:'); igual(Number(dj.horas), 4, 'horas DJ:'); igual(Number(dj.costo_total), 400000, 'costo DJ:')
+  })
+}
+
 // ============ M. Transversales ============
 grupo = 'Transversales'
 await t('Modo oscuro se activa y se recuerda al recargar', async () => {
