@@ -355,4 +355,3 @@ La estructura completa está en [`backend/src/db/schema.sql`](backend/src/db/sch
 - **Registrar qué usuario hace cada movimiento del inventario:** la API ya exige sesión y el token trae el usuario; falta guardarlo en el historial.
 - **Diseño responsive:** la interfaz está pensada para escritorio; la adaptación a celular y tablet (menú de cajón y tablas en tarjetas) está lista en el PR #32, pendiente de mezclar.
 - **Conectar Vercel directamente a este repositorio:** hoy se publica desde una copia y la sincronización es manual (ver la guía del proceso de despliegue).
-- **Editar un evento ya creado y cambiar su estado** (Sprint 5): editar todos sus datos con las mismas validaciones del registro (HU-50) y cambiar el estado desde la interfaz entre Planificación, Confirmado, Realizado y Cancelado (HU-51). Un evento cancelado puede volver a planificación; uno realizado ya no cambia de estado.
