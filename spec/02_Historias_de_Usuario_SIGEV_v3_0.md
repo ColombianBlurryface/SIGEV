@@ -4,7 +4,7 @@
 
 **INTRODUCCIÓN A LA GESTIÓN DE PROYECTOS DE SOFTWARE**
 
-Sistema SIGEV — Versión 2.6
+Sistema SIGEV — Versión 3.0
 
 ***Oscar Eduardo Jimenez Morales \- 2264419***
 
@@ -22,7 +22,7 @@ Sistema SIGEV — Versión 2.6
 
 **Tuluá, Valle del Cauca**
 
-**12 de noviembre de 2026**
+**7 de diciembre de 2026**
 
 # **Control de versiones**
 
@@ -31,131 +31,153 @@ Sistema SIGEV — Versión 2.6
 | 1.0 | Sep 2026 | Versión inicial: 42 historias en 9 épicas. |
 | 2.0 | 20 sep 2026 | 39 historias funcionales, restricciones separadas y criterios de aceptación. |
 | 2.1 | 30 sep 2026 | Cada historia indica responsable, estado real y horas de QA. Se actualizan los criterios de HU-09, HU-11, HU-12, HU-13, HU-21 a HU-25, HU-38 y HU-39 con las decisiones P-01 a P-06. HU-25 pasa al Sprint 4\. |
-| 2.2 | 9 oct 2026 | HU-43 nueva, ya terminada. Criterios de HU-03, HU-09 y HU-10 actualizados con los hallazgos del QA del Sprint 2\. Estado y responsable reales de las historias del Sprint 2\. |
+| 2.2 | 9 oct 2026 | HU-43 nueva, ya terminada. Criterios de HU-03, HU-09 y HU-10 actualizados con los hallazgos del QA del Sprint 2. Estado y responsable reales de las historias del Sprint 2\. |
 | 2.3 | 9 oct 2026 | Sin cambios en las historias. Se alinea con RNF-05 (control de acceso) del documento de Requerimientos. |
 | 2.4 | 14 oct 2026 | Retroalimentación de la sustentación de la Entrega 1 (13 oct): hallazgos del profesor y del equipo. Historias nuevas HU-44 a HU-48 (recetas de cóctel, recetas de platos y costo de servicios). Criterios nuevos en HU-01, HU-03, HU-05, HU-08 a HU-12, HU-16, HU-39 y HU-43. HU-10 pasa a llamarse Retirar elementos del inventario. |
 | 2.5 | 20 oct 2026 | Decisión del equipo del 20 de octubre: el cliente siempre elige qué comer, así que se elimina el tipo de servicio de comida (almuerzo, cena, buffet) como dato del evento y el personal de cocina se calcula con una sola regla general, ⌈asistentes ÷ 25⌉ × 2, que queda en el promedio de las tres reglas anteriores. RN-02 se conserva: más de 300 asistentes se atienden tipo buffet, y el sistema lo indica sin cambiar cálculos. HU-22 pasa a llamarse Calcular personal de cocina, con la regla general. HU-23 y HU-24 se eliminan. HU-01 suma un criterio: indicar el servicio tipo buffet en eventos de más de 300 asistentes. |
-| 2.6 | 12 nov 2026 | Hallazgos del QA del Sprint 4 (12 nov): nuevas HU-50 (editar eventos) y HU-51 (cambiar el estado del evento), en la épica 1 y el Sprint 5\. HU-29 suma un criterio por el defecto DEF-02 (RN-21). La duración máxima del evento pasa a 8 horas. Se actualiza el estado de las historias aceptadas en los sprints 3 y 4 y quién las desarrolló. Se agregan DEF-01 y DEF-02 a las correcciones. |
+| 2.6 | 12 nov 2026 | Hallazgos del QA del Sprint 4 (12 nov): nuevas HU-50 (editar eventos) y HU-51 (cambiar el estado del evento), en la épica 1 y el Sprint 5. HU-29 suma un criterio por el defecto DEF-02 (RN-21). La duración máxima del evento pasa a 8 horas. Se actualiza el estado de las historias aceptadas en los sprints 3 y 4 y quién las desarrolló. Se agregan DEF-01 y DEF-02 a las correcciones. |
+| 2.7 | 22 nov 2026 | Hallazgos registrados el 22 de noviembre: nuevas HU-52 (escribir la hora de inicio en formato de 12 horas) y HU-53 (ver el detalle del evento en una ventana), en la épica 1 y el Sprint 5. Se agregan DEF-03, DEF-04 y DEF-05 a las correcciones, con criterios nuevos en HU-05 y HU-45. HU-50, HU-51 y la corrección DEF-02 pasan a revisión. Además, el 23 de noviembre, HU-54 (limitar la hora de inicio de 8:00 a. m. a 9:00 p. m.), en la épica 1 y el Sprint 5, con Jhon. El 24 de noviembre, por propuesta de Javier (Scrum Master): Javier hace todo el calendario (HU-36 y HU-37) y Jhon verifica HU-38 y HU-39 en el Sprint 6\. |
+| 2.8 | 27 nov 2026 | Alcance omitido, encontrado por Oscar: nuevas HU-55 (registrar y eliminar cocineros), HU-56 (asignar cocineros y gestionar su estado) y HU-57 (lista de cocineros programados), en la épica 5, que pasa a llamarse Gestión de meseros y cocineros. Sprint 6, con Javier. |
+| 2.9 | 5 dic 2026 | Del QA del 27 de noviembre se registran dos correcciones en el Sprint 5, con Javier: DEF-06, de HU-20 (el costo de un alimento con menos de 1 kg salía 1.000 veces más alto), y DEF-07, de HU-43 (el catálogo dejaba crear productos sin precio). En DEF-04 se quitan los topes de unidades por tipo de servicio. |
+| 3.0 | 7 dic 2026 | Versión final de cierre: todas las historias quedan finalizadas y aprobadas por el PO, con su sprint y su responsable reales (HU-38 y HU-39 las verificó Javier). Entran HU-58, HU-59 y HU-60 (mejoras de la validación con usuarios externos, RF-65 a RF-67), en la épica 1 y el Sprint 7, con Javier. El backlog suma 54 historias. |
 
 **Índice**
 
 [**Control de versiones	2**](#heading=)
 
-[**1\. Cómo leer este documento	3**](#heading=)
+[**1\. Cómo leer este documento	4**](#heading=)
 
-[**2\. Resumen de épicas	3**](#heading=)
+[**2\. Resumen de épicas	4**](#heading=)
 
-[**Épica 1\. Gestión de eventos	3**](#heading=)
+[**Épica 1\. Gestión de eventos	4**](#heading=)
 
-[HU-01 — Registrar evento	3](#heading=)
+[HU-01 — Registrar evento	4](#heading=)
 
-[HU-02 — Registrar requerimientos de alimentos	4](#heading=)
+[HU-02 — Registrar requerimientos de alimentos	5](#heading=)
 
-[HU-03 — Registrar bebidas del evento	4](#heading=)
+[HU-03 — Registrar bebidas del evento	5](#heading=)
 
-[HU-04 — Registrar mobiliario requerido	4](#heading=)
+[HU-04 — Registrar mobiliario requerido	5](#heading=)
 
-[HU-05 — Registrar servicios adicionales	5](#heading=)
+[HU-05 — Registrar servicios adicionales	6](#heading=)
 
-[HU-06 — Consultar eventos	5](#heading=)
+[HU-06 — Consultar eventos	6](#heading=)
 
-[HU-07 — Validar cantidad de asistentes	5](#heading=)
+[HU-07 — Validar cantidad de asistentes	6](#heading=)
 
-[HU-50 — Editar eventos	6](#heading=)
+[HU-50 — Editar eventos	7](#heading=)
 
-[HU-51 — Cambiar el estado del evento	6](#heading=)
+[HU-51 — Cambiar el estado del evento	7](#heading=)
 
-[**Épica 2\. Gestión de inventario	6**](#heading=)
+[HU-52 — Escribir la hora de inicio del evento	7](#heading=)
 
-[HU-08 — Registrar elementos de inventario	6](#heading=)
+[HU-53 — Ver el detalle del evento en una ventana	8](#heading=)
 
-[HU-09 — Clasificar inventario	7](#heading=)
+[HU-54 — Limitar la hora de inicio del evento	8](#heading=)
 
-[HU-10 — Retirar elementos del inventario	7](#heading=)
+[HU-58 — Diferenciar con colores las pestañas y los botones al crear el evento	8](#heading=)
 
-[HU-11 — Registrar nuevas adquisiciones	7](#heading=)
+[HU-59 — Editar un elemento ya agregado al evento	9](#heading=)
 
-[HU-12 — Diferenciar elementos propios y alquilados	7](#heading=)
+[HU-60 — Elegir la hora de inicio con una rueda	9](#heading=)
 
-[**Épica 3\. Gestión y cálculo de alimentos y bebidas	8**](#heading=)
+[**Épica 2\. Gestión de inventario	9**](#heading=)
 
-[HU-13 — Separar bebidas de coctelería y bebidas generales	8](#heading=)
+[HU-08 — Registrar elementos de inventario	9](#heading=)
 
-[HU-14 — Registrar valores de alimentos y bebidas	8](#heading=)
+[HU-09 — Clasificar inventario	10](#heading=)
 
-[HU-15 — Calcular alimentos por persona	8](#heading=)
+[HU-10 — Retirar elementos del inventario	10](#heading=)
 
-[HU-16 — Calcular bebidas individuales	9](#heading=)
+[HU-11 — Registrar nuevas adquisiciones	10](#heading=)
 
-[HU-17 — Calcular bebidas por botella	9](#heading=)
+[HU-12 — Diferenciar elementos propios y alquilados	10](#heading=)
 
-[HU-18 — Aplicar margen de pérdida	9](#heading=)
+[**Épica 3\. Gestión y cálculo de alimentos y bebidas	11**](#heading=)
 
-[HU-19 — Redondear cantidades	9](#heading=)
+[HU-13 — Separar bebidas de coctelería y bebidas generales	11](#heading=)
 
-[HU-20 — Calcular valor estimado	10](#heading=)
+[HU-14 — Registrar valores de alimentos y bebidas	11](#heading=)
 
-[HU-43 — Administrar el catálogo de bebidas y alimentos	10](#heading=)
+[HU-15 — Calcular alimentos por persona	11](#heading=)
 
-[HU-44 — Registrar recetas de cóctel	10](#heading=)
+[HU-16 — Calcular bebidas individuales	12](#heading=)
 
-[HU-45 — Calcular el licor por cóctel	11](#heading=)
+[HU-17 — Calcular bebidas por botella	12](#heading=)
 
-[HU-46 — Registrar recetas de platos	11](#heading=)
+[HU-18 — Aplicar margen de pérdida	12](#heading=)
 
-[HU-47 — Calcular los ingredientes a comprar	11](#heading=)
+[HU-19 — Redondear cantidades	12](#heading=)
 
-[**Épica 4\. Cálculo de personal	12**](#heading=)
+[HU-20 — Calcular valor estimado	13](#heading=)
 
-[HU-21 — Calcular meseros	12](#heading=)
+[HU-43 — Administrar el catálogo de bebidas y alimentos	13](#heading=)
 
-[HU-22 — Calcular personal de cocina	12](#heading=)
+[HU-44 — Registrar recetas de cóctel	13](#heading=)
 
-[HU-25 — Alertar desviaciones de personal	12](#heading=)
+[HU-45 — Calcular el licor por cóctel	14](#heading=)
 
-[**Épica 5\. Gestión de meseros	13**](#heading=)
+[HU-46 — Registrar recetas de platos	14](#heading=)
 
-[HU-26 — Registrar meseros	13](#heading=)
+[HU-47 — Calcular los ingredientes a comprar	14](#heading=)
 
-[HU-27 — Eliminar meseros	13](#heading=)
+[**Épica 4\. Cálculo de personal	15**](#heading=)
 
-[HU-28 — Asignar meseros a un evento	13](#heading=)
+[HU-21 — Calcular meseros	15](#heading=)
 
-[HU-29 — Gestionar estado de asignación	13](#heading=)
+[HU-22 — Calcular personal de cocina	15](#heading=)
 
-[HU-30 — Consultar lista de meseros programados	14](#heading=)
+[HU-25 — Alertar desviaciones de personal	15](#heading=)
 
-[**Épica 6\. Balance logístico	14**](#heading=)
+[**Épica 5\. Gestión de meseros y cocineros	16**](#heading=)
 
-[HU-31 — Generar balance logístico	14](#heading=)
+[HU-26 — Registrar meseros	16](#heading=)
 
-[HU-32 — Consultar estado de los recursos	14](#heading=)
+[HU-27 — Eliminar meseros	16](#heading=)
 
-[HU-33 — Establecer fechas límite	14](#heading=)
+[HU-28 — Asignar meseros a un evento	16](#heading=)
 
-[HU-34 — Actualizar estado de un recurso	15](#heading=)
+[HU-29 — Gestionar estado de asignación	16](#heading=)
 
-[HU-35 — Visualizar anticipadamente los faltantes	15](#heading=)
+[HU-30 — Consultar lista de meseros programados	17](#heading=)
 
-[**Épica 7\. Calendario	15**](#heading=)
+[HU-55 — Registrar y eliminar cocineros	17](#heading=)
 
-[HU-36 — Consultar eventos en calendario	15](#heading=)
+[HU-56 — Asignar cocineros a un evento y gestionar su estado	17](#heading=)
 
-[HU-37 — Consultar información del evento desde el calendario	15](#heading=)
+[HU-57 — Consultar lista de cocineros programados	18](#heading=)
 
-[**Épica 8\. Servicios opcionales	16**](#heading=)
+[**Épica 6\. Balance logístico	18**](#heading=)
 
-[HU-38 — Registrar servicios opcionales	16](#heading=)
+[HU-31 — Generar balance logístico	18](#heading=)
 
-[HU-39 — Gestionar servicios sin cálculo automático	16](#heading=)
+[HU-32 — Consultar estado de los recursos	18](#heading=)
 
-[HU-48 — Sumar el costo de los servicios al evento	16](#heading=)
+[HU-33 — Establecer fechas límite	19](#heading=)
 
-[**Correcciones y defectos (no son historias nuevas)	16**](#heading=)
+[HU-34 — Actualizar estado de un recurso	19](#heading=)
 
-[**Historias eliminadas	17**](#heading=)
+[HU-35 — Visualizar anticipadamente los faltantes	19](#heading=)
 
-[**Restricciones del sistema (no son historias de usuario)	17**](#heading=)
+[**Épica 7\. Calendario	19**](#heading=)
+
+[HU-36 — Consultar eventos en calendario	19](#heading=)
+
+[HU-37 — Consultar información del evento desde el calendario	20](#heading=)
+
+[**Épica 8\. Servicios opcionales	20**](#heading=)
+
+[HU-38 — Registrar servicios opcionales	20](#heading=)
+
+[HU-39 — Gestionar servicios sin cálculo automático	20](#heading=)
+
+[HU-48 — Sumar el costo de los servicios al evento	20](#heading=)
+
+[**Correcciones y defectos (no son historias nuevas)	21**](#heading=)
+
+[**Historias eliminadas	21**](#heading=)
+
+[**Restricciones del sistema (no son historias de usuario)	22**](#heading=)
 
 # **1\. Cómo leer este documento**
 
@@ -165,21 +187,21 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 * **QA:** Oscar prueba cada historia contra su checklist antes de darla por finalizada. El tiempo estimado depende del tamaño: 1,5 h para historias de 5 h o más, 1 h para las de 3 a 4 h y 30 min para las de 2 h o menos.
 
-* **Criterios aprobados:** los del Sprint 1\. **Criterios en borrador:** salen de los requerimientos y reglas aprobados y se validan en el Sprint Planning correspondiente.
+* **Criterios aprobados:** los del Sprint 1. **Criterios en borrador:** salen de los requerimientos y reglas aprobados y se validan en el Sprint Planning correspondiente.
 
 # **2\. Resumen de épicas**
 
 | Épica | Historias | Cantidad | Sprint |
 | :---- | :---- | :---- | :---- |
-| 1\. Gestión de eventos | HU-01 a HU-07, HU-50 y HU-51 | 9 | 1 y 5 |
-| 2\. Gestión de inventario | HU-08 a HU-12 | 5 | 2 |
-| 3\. Gestión y cálculo de alimentos y bebidas | HU-13 a HU-20, HU-43 a HU-47 | 13 | 2 y 3 y Int. 1 |
-| 4\. Cálculo de personal | HU-21, HU-22 y HU-25 | 3 | 3 y 4 |
-| 5\. Gestión de meseros | HU-26 a HU-30 | 5 | 4 (corrección en el 5\) |
-| 6\. Balance logístico | HU-31 a HU-35 | 5 | 5 |
-| 7\. Calendario | HU-36 a HU-37 | 2 | 6 |
-| 8\. Servicios opcionales | HU-38, HU-39 y HU-48 | 3 | 3 y 6 |
-| **Total** |  | **45** |  |
+| 1. Gestión de eventos | HU-01 a HU-07, HU-50 a HU-54 y HU-58 a HU-60 | 15 | 1, 5 y 7 |
+| 2. Gestión de inventario | HU-08 a HU-12 | 5 | 2 |
+| 3. Gestión y cálculo de alimentos y bebidas | HU-13 a HU-20, HU-43 a HU-47 | 13 | 2 y 3 y Int. 1 |
+| 4. Cálculo de personal | HU-21, HU-22 y HU-25 | 3 | 3 y 4 |
+| 5. Gestión de meseros y cocineros | HU-26 a HU-30 y HU-55 a HU-57 | 8 | 4 y 6 (corrección en el 5) |
+| 6. Balance logístico | HU-31 a HU-35 | 5 | 5 |
+| 7. Calendario | HU-36 a HU-37 | 2 | 6 |
+| 8. Servicios opcionales | HU-38, HU-39 y HU-48 | 3 | 3 y 6 |
+| **Total** |  | **54** |  |
 
 # **Épica 1\. Gestión de eventos**
 
@@ -249,7 +271,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 * Las bebidas quedan asociadas al evento.
 
-* Nuevo en v2.4 (COR-03): las unidades por persona de una bebida individual son un entero de 1 a 10; el sistema rechaza decimales como 1,4.
+* Nuevo en v2.4 (COR-03): las unidades por persona de una bebida individual son un entero de 1 a 10; el sistema rechaza decimales como 1,4\.
 
 ## **HU-04 — Registrar mobiliario requerido**
 
@@ -273,7 +295,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Media | RF-06, RN-18 | 1 | Jhon | Finalizada; con corrección en el Sprint 3 (COR-06) | 0.5 h |
+| Media | RF-06, RN-18 | 1 | Jhon | Finalizada; con corrección en el Sprint 3 (COR-06) y en el Sprint 5 (DEF-03 y DEF-04) | 0.5 h |
 
 **Criterios de aceptación** (aprobados por el equipo (Sprint 1)):
 
@@ -286,6 +308,8 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 * Nuevo en v2.4 (COR-06): cada servicio admite una cantidad de 1 a 5\.
 
 * Nuevo en v2.4 (COR-06): las horas de un servicio no pueden superar la duración del evento.
+
+* Nuevo en v2.7 (DEF-03): lo escrito en el formulario de un servicio, sin haber pulsado «Agregar», se conserva al ir a otro apartado y volver, como en los demás apartados.
 
 ## **HU-06 — Consultar eventos**
 
@@ -325,7 +349,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Media | RF-57, RN-01, RN-13, RN-14, RN-18 | 5 | Jhon | Por hacer | 1 h |
+| Media | RF-57, RN-01, RN-13, RN-14, RN-18 | 5 | Jhon | Finalizada en el Sprint 5 (aprobada por el PO) | 1 h |
 
 **Criterios de aceptación** (propuestos el 12 de noviembre de 2026; se validan con el PO al iniciar la historia):
 
@@ -345,7 +369,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Alta | RF-58 | 5 | Jhon | Por hacer | 0.5 h |
+| Alta | RF-58 | 5 | Jhon | Finalizada en el Sprint 5 (aprobada por el PO) | 0.5 h |
 
 **Criterios de aceptación** (propuestos el 12 de noviembre de 2026; se validan con el PO al iniciar la historia):
 
@@ -360,6 +384,120 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 * Un evento Realizado ya no puede cambiar a ningún otro estado.
 
 * Necesidad nueva encontrada en el QA del Sprint 4 (gravedad alta).
+
+## **HU-52 — Escribir la hora de inicio del evento**
+
+**Como** responsable de logística, **quiero** escribir la hora de inicio del evento en formato de 12 horas, **para** registrarla sin confundirme con el campo vacío «--:-- -----».
+
+| Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
+| :---- | :---- | :---- | :---- | :---- | :---- |
+| Media | RF-59 | 5 | Javier | Finalizada en el Sprint 5 (aprobada por el PO) | 0.5 h |
+
+**Criterios de aceptación** (propuestos el 22 de noviembre de 2026; se validan con el PO al iniciar la historia):
+
+* La hora se escribe con hora y minutos (por ejemplo, 7:30) y se elige a. m. o p. m.
+
+* El campo muestra un ejemplo de cómo escribirla («7:30 p. m.») y ya no muestra «--:-- -----».
+
+* Si la hora no es válida (por ejemplo, 13:00 o 7:75), el sistema lo avisa junto al campo y no deja continuar.
+
+* 12:00 p. m. es mediodía y 12:00 a. m. es medianoche.
+
+* La hora se sigue usando igual para saber si dos eventos se cruzan al asignar meseros (HU-28): 7:30 p. m. equivale a las 19:30\.
+
+* Funciona igual al crear y al editar un evento (HU-50).
+
+* Necesidad nueva encontrada en el QA registrado el 22 de noviembre (gravedad media).
+
+## **HU-53 — Ver el detalle del evento en una ventana**
+
+**Como** responsable de logística, **quiero** ver el detalle de un evento en una ventana grande sobre la lista de eventos, **para** revisarlo completo sin bajar por una columna angosta cuando el evento es grande.
+
+| Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
+| :---- | :---- | :---- | :---- | :---- | :---- |
+| Media | RF-60 | 5 | Javier | Finalizada en el Sprint 5 (aprobada por el PO) | 1 h |
+
+**Criterios de aceptación** (propuestos el 22 de noviembre de 2026; se validan con el PO al iniciar la historia):
+
+* Al hacer clic en un evento de la lista se abre una ventana grande, casi de toda la pantalla, sobre la lista.
+
+* El detalle se organiza en pestañas: datos, alimentos y bebidas, mobiliario, servicios, personal y costo.
+
+* La ventana muestra todo lo que hoy muestra el detalle y conserva sus acciones (editar el evento, cambiar su estado, asignar meseros); no se pierde ninguna información.
+
+* Se cierra con la X o con la tecla Esc y se vuelve a la lista de eventos.
+
+* El enlace que hoy abre un evento concreto (/eventos?evento=ID) abre la ventana de ese evento.
+
+* Necesidad nueva encontrada en el QA registrado el 22 de noviembre (gravedad media).
+
+## **HU-54 — Limitar la hora de inicio del evento**
+
+**Como** responsable de logística, **quiero** que el sistema solo acepte eventos que empiecen entre las 8:00 a. m. y las 9:00 p. m., **para** no registrar por error eventos a horas que no corresponden, como las 3:00 a. m.
+
+| Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
+| :---- | :---- | :---- | :---- | :---- | :---- |
+| Alta | RF-61, RN-23 | 5 | Jhon | Finalizada en el Sprint 5 (aprobada por el PO) | 0.5 h |
+
+**Criterios de aceptación** (propuestos el 23 de noviembre de 2026; se validan con el PO al iniciar la historia):
+
+* Se acepta una hora de inicio desde las 8:00 a. m. hasta las 9:00 p. m., ambas incluidas.
+
+* Una hora antes de las 8:00 a. m. (por ejemplo, 3:00 a. m. o 7:59 a. m.) o después de las 9:00 p. m. (por ejemplo, 9:01 p. m.) se rechaza con un mensaje junto al campo que indica el horario permitido, y el evento no se guarda.
+
+* La regla limita solo el inicio: un evento que empieza a las 9:00 p. m. y dura 5 horas termina a la 1:00 a. m. y se acepta.
+
+* La validación está en el backend y en la pantalla, al crear y al editar un evento (HU-50).
+
+* Funciona con la hora escrita en formato de 12 horas (HU-52).
+
+* Necesidad nueva encontrada por Jhon, registrada el 23 de noviembre (gravedad alta).
+
+## **HU-58 — Diferenciar con colores las pestañas y los botones al crear el evento**
+
+**Como responsable de logística, quiero que al registrar un evento las pestañas y los botones se distingan por colores, para ver de un vistazo qué me falta llenar.**
+
+| Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
+| :---- | :---- | :---- | :---- | :---- | :---- |
+| Media | RF-65 | 7 | Javier | Finalizada en el Sprint 7 (aprobada por el PO) | 0.5 h |
+
+**Criterios de aceptación (de la validación con usuarios externos del 1 y el 3 de diciembre de 2026, aprobados por el PO):**
+
+* La pestaña activa se distingue claramente de las demás.
+
+* Las pestañas ya llenas se distinguen de las vacías.
+
+* Los botones de navegación (Atrás y Siguiente) tienen un color propio.
+
+## **HU-59 — Editar un elemento ya agregado al evento**
+
+**Como responsable de logística, quiero editar un alimento, una bebida, un mobiliario o un servicio ya agregado al evento, para corregirlo sin tener que borrarlo y agregarlo de nuevo.**
+
+| Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
+| :---- | :---- | :---- | :---- | :---- | :---- |
+| Media | RF-66 | 7 | Javier | Finalizada en el Sprint 7 (aprobada por el PO) | 0.5 h |
+
+**Criterios de aceptación (de la validación con usuarios externos del 1 y el 3 de diciembre de 2026, aprobados por el PO):**
+
+* Se puede editar la cantidad, la porción o las horas de un alimento, una bebida, un mobiliario o un servicio ya agregado.
+
+* Al guardar se recalcula todo, igual que al agregar.
+
+* Se aplican las mismas validaciones que al agregar.
+
+## **HU-60 — Elegir la hora de inicio con una rueda**
+
+**Como responsable de logística, quiero elegir la hora de inicio con una rueda, como al poner una alarma, para no tener que escribirla.**
+
+| Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
+| :---- | :---- | :---- | :---- | :---- | :---- |
+| Media | RF-67 | 7 | Javier | Finalizada en el Sprint 7 (aprobada por el PO) | 0.5 h |
+
+**Criterios de aceptación (de la validación con usuarios externos del 1 y el 3 de diciembre de 2026, aprobados por el PO):**
+
+* La hora se elige con un selector de hora, minutos y a. m. o p. m.
+
+* Se mantiene el horario permitido de 8:00 a. m. a 9:00 p. m. (HU-54).
 
 # **Épica 2\. Gestión de inventario**
 
@@ -379,7 +517,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 * Los elementos registrados se pueden consultar.
 
-* Nuevo en v2.4 (COR-04): la cantidad no puede superar el máximo de su categoría: mobiliario 2.000, vajilla 6.000, bebidas 4.000.
+* Nuevo en v2.4 (COR-04): la cantidad no puede superar el máximo de su categoría: mobiliario 2.000, vajilla 6.000, bebidas 4.000\.
 
 ## **HU-09 — Clasificar inventario**
 
@@ -501,9 +639,9 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 **Criterios de aceptación** (borrador: se validan en el Sprint Planning correspondiente):
 
-* Para cada alimento, cantidad total \= asistentes × porción por persona.
+* Para cada alimento, cantidad total = asistentes × porción por persona.
 
-* Ejemplo de verificación: 100 asistentes × 200 g \= 20 kg (antes del margen).
+* Ejemplo de verificación: 100 asistentes × 200 g = 20 kg (antes del margen).
 
 ## **HU-16 — Calcular bebidas individuales**
 
@@ -515,9 +653,9 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 **Criterios de aceptación** (borrador: se validan en el Sprint Planning correspondiente):
 
-* Cantidad total \= asistentes × unidades por persona.
+* Cantidad total = asistentes × unidades por persona.
 
-* Ejemplo de verificación: 200 asistentes × 1 unidad \= 200 unidades (antes del margen).
+* Ejemplo de verificación: 200 asistentes × 1 unidad = 200 unidades (antes del margen).
 
 * Las unidades por persona son un entero de 1 a 10 (RN-15).
 
@@ -531,11 +669,11 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 **Criterios de aceptación** (borrador: se validan en el Sprint Planning correspondiente):
 
-* Porciones por botella \= volumen de la botella ÷ tamaño de la porción.
+* Porciones por botella = volumen de la botella ÷ tamaño de la porción.
 
-* Botellas \= asistentes ÷ porciones por botella.
+* Botellas = asistentes ÷ porciones por botella.
 
-* Ejemplo de verificación: 1.000 ml ÷ 100 ml \= 10 porciones; 200 ÷ 10 \= 20 botellas (antes del margen).
+* Ejemplo de verificación: 1.000 ml ÷ 100 ml = 10 porciones; 200 ÷ 10 = 20 botellas (antes del margen).
 
 ## **HU-18 — Aplicar margen de pérdida**
 
@@ -571,11 +709,11 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Alta | RF-27 | 3 | Jhon | Finalizada (aprobada por el PO) | 1 h |
+| Alta | RF-27 | 3 | Jhon | Finalizada; con corrección en el Sprint 5 (DEF-06) | 1 h |
 
 **Criterios de aceptación** (borrador: se validan en el Sprint Planning correspondiente):
 
-* Valor de cada elemento \= cantidad final × valor unitario.
+* Valor de cada elemento = cantidad final × valor unitario.
 
 * El valor total del evento es la suma de los valores de alimentos y bebidas.
 
@@ -587,7 +725,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Media | RF-50, RN-15 | Int. 1 | Javier | Finalizada; con corrección en el Sprint 3 (COR-03) | 1.5 h |
+| Media | RF-50, RN-15 | Int. 1 | Javier | Finalizada; con corrección en el Sprint 3 (COR-03) y en el Sprint 5 (DEF-07) | 1.5 h |
 
 **Criterios de aceptación** (aprobados por el Product Owner (QA del 9 de octubre de 2026)):
 
@@ -629,15 +767,17 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Alta | RF-53, RN-09, RN-15, RN-19 | 3 | Jhon | Finalizada en el Sprint 4 (aprobada por el PO) | 1.5 h |
+| Alta | RF-53, RN-09, RN-15, RN-19 | 3 | Jhon | Finalizada en el Sprint 4; con corrección en el Sprint 5 (DEF-05) | 1.5 h |
 
 **Criterios de aceptación** (propuestos el 14 de octubre de 2026; se validan con el PO al iniciar la historia):
 
 * Para cada cóctel elegido se indica cuántos por persona, en enteros de 1 a 10\.
 
-* Botellas \= (asistentes × cócteles por persona × ml por cóctel × 1,10) ÷ volumen de la botella, redondeado hacia arriba.
+* Botellas = (asistentes × cócteles por persona × ml por cóctel × 1,10) ÷ volumen de la botella, redondeado hacia arriba.
 
 * Si varios cócteles usan el mismo licor, el sistema muestra un solo total de botellas para ese licor.
+
+* Nuevo en v2.7 (DEF-05): un cóctel creado en «Recetas de Cóctel» aparece en la lista de cócteles al registrar las bebidas del evento.
 
 * Ejemplo: 100 asistentes, 2 Gin Tonic por persona, 50 ml de ginebra, botella de 750 ml → 14,67 → 15 botellas.
 
@@ -673,13 +813,13 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 **Criterios de aceptación** (propuestos el 14 de octubre de 2026; se validan con el PO al iniciar la historia):
 
-* Cantidad \= asistentes × cantidad por porción × 1,10, convertida a la unidad de compra y redondeada hacia arriba.
+* Cantidad = asistentes × cantidad por porción × 1,10, convertida a la unidad de compra y redondeada hacia arriba.
 
-* Equivalencias: 1 kg \= 1.000 g; 1 libra \= 500 g; 1 arroba \= 12,5 kg.
+* Equivalencias: 1 kg = 1.000 g; 1 libra = 500 g; 1 arroba = 12,5 kg.
 
 * Si varios platos usan el mismo ingrediente, el sistema muestra un solo total.
 
-* Ejemplo: 40 asistentes, 150 g de papa por porción → 6.600 g \= 6,6 kg → 1 arroba.
+* Ejemplo: 40 asistentes, 150 g de papa por porción → 6.600 g = 6,6 kg → 1 arroba.
 
 * Si cambia el número de asistentes, el cálculo se actualiza.
 
@@ -711,7 +851,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 **Criterios de aceptación** (propuestos el 20 de octubre de 2026; se validan con el PO al iniciar la historia):
 
-* Cocineros \= (asistentes ÷ 25, redondeado hacia arriba) × 2, igual para todos los eventos (RN-05).
+* Cocineros = (asistentes ÷ 25, redondeado hacia arriba) × 2, igual para todos los eventos (RN-05).
 
 * El cálculo no depende del tipo de evento ni de la comida que se sirva, y aplica también a los eventos buffet de más de 300 asistentes.
 
@@ -737,7 +877,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 * Se conecta con los meseros asignados al evento (HU-28), por eso se desarrolla en el Sprint 4\.
 
-# **Épica 5\. Gestión de meseros**
+# **Épica 5\. Gestión de meseros y cocineros**
 
 ## **HU-26 — Registrar meseros**
 
@@ -811,6 +951,70 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 * No se guarda historial de asignaciones entre eventos (RF-38).
 
+## **HU-55 — Registrar y eliminar cocineros**
+
+**Como** responsable de logística, **quiero** registrar cocineros con su nombre y datos de contacto, y eliminarlos, **para** disponer de un listado del personal de cocina que pueda asignar a los eventos.
+
+| Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
+| :---- | :---- | :---- | :---- | :---- | :---- |
+| Alta | RF-62 | 6 | Javier | Finalizada en el Sprint 6 (aprobada por el PO) | 0.5 h |
+
+**Criterios de aceptación** (propuestos el 27 de noviembre de 2026; se validan con el PO al iniciar la historia):
+
+* Se registra un cocinero con nombre y datos de contacto, con las mismas validaciones que un mesero (HU-26).
+
+* La pantalla de personal mantiene su diseño actual y tiene una sola lista. Al agregar se elige el rol entre dos opciones, Mesero o Cocinero, y cada registro muestra una etiqueta con su rol.
+
+* Debajo del buscador hay botones de filtro «Todos», «Mesero» y «Cocinero», con la cantidad de cada uno, como los filtros de categoría del inventario.
+
+* Como la pantalla es de todo el personal, el título y el botón del formulario dicen «Registrar personal» y el subtítulo indica el total y cuántos son de cada rol (por ejemplo, «10 personas registradas: 7 meseros y 3 cocineros»).
+
+* No se puede registrar dos veces el mismo cocinero activo (mismo nombre y contacto).
+
+* Se puede eliminar un cocinero; no existe opción para modificar sus datos (igual que HU-27).
+
+* Alcance omitido encontrado por Oscar el 27 de noviembre. Reutiliza la lógica de meseros; la base de datos ya admite el rol de cocinero.
+
+## **HU-56 — Asignar cocineros a un evento y gestionar su estado**
+
+**Como** responsable de logística, **quiero** asignar cocineros registrados a un evento y marcar si cada uno está confirmado, por confirmar o no puede, **para** asegurar el personal de cocina que el evento necesita.
+
+| Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
+| :---- | :---- | :---- | :---- | :---- | :---- |
+| Alta | RF-63, RN-05, RN-21 | 6 | Javier | Finalizada en el Sprint 6 (aprobada por el PO) | 0.5 h |
+
+**Criterios de aceptación** (propuestos el 27 de noviembre de 2026; se validan con el PO al iniciar la historia):
+
+* En el evento, los meseros y los cocineros se asignan en bloques separados, cada uno con su cantidad requerida (1 mesero por cada 20 asistentes y 2 cocineros por cada 25).
+
+* Se pueden asignar uno o varios cocineros registrados a un evento, hasta los requeridos (2 por cada 25 asistentes, RN-05).
+
+* Si faltan cocineros frente a los requeridos, el sistema lo indica, como con los meseros.
+
+* Un cocinero no puede estar en dos eventos que se cruzan en el tiempo; si uno termina justo cuando empieza el otro, sí se puede.
+
+* Cada asignación tiene uno de tres estados (confirmado, por confirmar o no puede) y se puede cambiar.
+
+* El estado "no puede" deshabilita al cocinero para todos los eventos de ese día; en los demás días sigue disponible (RN-21).
+
+* El balance logístico (HU-31) y la alerta de desviaciones de personal (HU-25) cuentan los cocineros confirmados.
+
+## **HU-57 — Consultar lista de cocineros programados**
+
+**Como** responsable de logística, **quiero** visualizar la lista de cocineros programados para cada evento, **para** hacer el seguimiento del personal de cocina requerido.
+
+| Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
+| :---- | :---- | :---- | :---- | :---- | :---- |
+| Alta | RF-64 | 6 | Javier | Finalizada en el Sprint 6 (aprobada por el PO) | 0.5 h |
+
+**Criterios de aceptación** (propuestos el 27 de noviembre de 2026; se validan con el PO al iniciar la historia):
+
+* Cada evento muestra una lista tipo checklist con los cocineros asignados y su estado.
+
+* En la lista del evento, los meseros y los cocineros aparecen en bloques separados, cada uno con su estado.
+
+* No se guarda historial de asignaciones entre eventos (RF-38).
+
 # **Épica 6\. Balance logístico**
 
 ## **HU-31 — Generar balance logístico**
@@ -819,7 +1023,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Alta | RF-39, RF-40 | 5 | Jhon | Por hacer | 1.5 h |
+| Alta | RF-39, RF-40 | 5 | Jhon | Finalizada en el Sprint 5 (aprobada por el PO) | 1.5 h |
 
 **Criterios de aceptación** (borrador: se validan en el Sprint Planning correspondiente):
 
@@ -835,7 +1039,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Alta | RF-41 | 5 | Jhon | Por hacer | 1 h |
+| Alta | RF-41 | 5 | Jhon | Finalizada en el Sprint 5 (aprobada por el PO) | 1 h |
 
 **Criterios de aceptación** (borrador: se validan en el Sprint Planning correspondiente):
 
@@ -849,7 +1053,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Alta | RF-42 | 5 | Javier | Por hacer | 1 h |
+| Alta | RF-42 | 5 | Javier | Finalizada en el Sprint 5 (aprobada por el PO) | 1 h |
 
 **Criterios de aceptación** (borrador: se validan en el Sprint Planning correspondiente):
 
@@ -863,7 +1067,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Alta | RF-43 | 5 | Javier | Por hacer | 1 h |
+| Alta | RF-43 | 5 | Javier | Finalizada en el Sprint 5 (aprobada por el PO) | 1 h |
 
 **Criterios de aceptación** (borrador: se validan en el Sprint Planning correspondiente):
 
@@ -877,7 +1081,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Alta | RF-44 | 5 | Jhon | Por hacer | 1 h |
+| Alta | RF-44 | 5 | Jhon | Finalizada en el Sprint 5 (aprobada por el PO) | 1 h |
 
 **Criterios de aceptación** (borrador: se validan en el Sprint Planning correspondiente):
 
@@ -893,7 +1097,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Media | RF-45 | 6 | Jhon | Por hacer | 1.5 h |
+| Media | RF-45 | 6 | Javier | Finalizada en el Sprint 6, con adelanto de la interfaz en el Sprint 5 (aprobada por el PO) | 1.5 h |
 
 **Criterios de aceptación** (borrador: se validan en el Sprint Planning correspondiente):
 
@@ -905,7 +1109,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Media | RF-46 | 6 | Javier | Por hacer | 1.5 h |
+| Media | RF-46 | 6 | Javier | Finalizada en el Sprint 6 (aprobada por el PO) | 1.5 h |
 
 **Criterios de aceptación** (borrador: se validan en el Sprint Planning correspondiente):
 
@@ -919,7 +1123,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Media | RF-47 | 6 | Javier | Por hacer | 1 h |
+| Media | RF-47 | 6 | Javier | Finalizada en el Sprint 6 (verificación, aprobada por el PO) | 1 h |
 
 **Criterios de aceptación** (borrador: se validan en el Sprint Planning correspondiente):
 
@@ -933,7 +1137,7 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 | Prioridad | Requerimientos | Sprint | Desarrolla | Estado | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
-| Media | RF-48 | 6 | Javier | Por hacer | 0.5 h |
+| Media | RF-48 | 6 | Javier | Finalizada en el Sprint 6 (verificación, aprobada por el PO) | 0.5 h |
 
 **Criterios de aceptación** (borrador: se validan en el Sprint Planning correspondiente):
 
@@ -955,15 +1159,15 @@ Todas las historias tienen como usuario al **responsable de logística**. Cada h
 
 * Cada servicio tiene un valor obligatorio mayor que 0, por hora o por servicio.
 
-* Costo del servicio \= valor × horas (si es por hora) o valor × cantidad (si es por servicio).
+* Costo del servicio = valor × horas (si es por hora) o valor × cantidad (si es por servicio).
 
-* El costo total estimado del evento \= alimentos y bebidas \+ servicios, y se muestra desglosado.
+* El costo total estimado del evento = alimentos y bebidas + servicios, y se muestra desglosado.
 
-* Ejemplo: DJ a \$100.000 la hora por 5 horas → \$500.000 en el costo total.
+* Ejemplo: DJ a $100.000 la hora por 5 horas → $500.000 en el costo total.
 
 # **Correcciones y defectos (no son historias nuevas)**
 
-Son ajustes sobre historias ya finalizadas, para cumplir los criterios nuevos de la versión 2.4. La historia sigue finalizada; la corrección es una tarjeta aparte en el Sprint 3\. COR-03 y COR-06 las desarrolló Javier. Los defectos (DEF) salen del QA del Sprint 4: DEF-01 se corrigió en ese sprint y DEF-02 entra al Sprint 5\.
+Son ajustes sobre historias ya finalizadas, para cumplir los criterios nuevos de la versión 2.4. La historia sigue finalizada; la corrección es una tarjeta aparte en el Sprint 3. COR-03 y COR-06 las desarrolló Javier. Los defectos (DEF) salen del QA del Sprint 4: DEF-01 se corrigió en ese sprint y DEF-02 entra al Sprint 5. DEF-03, DEF-04 y DEF-05 salen registrados el 22 de noviembre y también entran al Sprint 5\.
 
 | ID | Corrección | Historia | Desarrolla | Horas | QA |
 | :---- | :---- | :---- | :---- | :---- | :---- |
@@ -976,12 +1180,15 @@ Son ajustes sobre historias ya finalizadas, para cumplir los criterios nuevos de
 | **COR-07** | Cargar datos de prueba en el entorno de la demo | HU-04 | Javier | 1 | 0,5 |
 | **COR-08** | Restringir el alquiler a mobiliario y vajilla | HU-12 | Javier | 2,5 | 0,5 |
 | **COR-09** | Renombrar "baja" por "retiro" | HU-10 | Javier | 0,5 | 0,5 |
-| **DEF-01** | Error al actualizar un cóctel (corregido en el Sprint 4; real 0:15\) | HU-44 y HU-45 | Jhon | — | — |
-| **DEF-02** | El mesero marcado "no puede" queda bloqueado también en los días siguientes (crítico; Sprint 5\) | HU-29 | Javier | 3 | 1 |
+| **DEF-01** | Error al actualizar un cóctel (corregido en el Sprint 4; real 0:15) | HU-44 y HU-45 | Jhon | — | — |
+| **DEF-02** | El mesero marcado "no puede" queda bloqueado también en los días siguientes (crítico; Sprint 5) | HU-29 | Javier | 3 | 1 |
+| **DEF-03** | Lo escrito en el formulario de servicios se borra al ir a otro apartado (medio; Sprint 5) | HU-05 | Jhon | 1,5 | 0,5 |
+| **DEF-04** | Las horas de los servicios solo llegan a 5 aunque el evento dure más (alto; Sprint 5) | HU-05 | Jhon | 1 | 0,5 |
+| **DEF-05** | Los cócteles creados en Recetas no aparecen al crear el evento; visto en producción (crítico; Sprint 5) | HU-44 y HU-45 | Jhon | 2 | 1 |
 
 # **Historias eliminadas**
 
-**HU-23** (Calcular personal de cocina para almuerzo) y **HU-24** (Calcular personal de cocina para buffet) se eliminaron el 20 de octubre de 2026\. Ya no se registra el tipo de servicio de comida y el personal de cocina se calcula con una sola regla, que quedó en **HU-22**. Lo que cubrían pasa así: RF-30 y RF-31 se eliminan; RN-02 (buffet en más de 300 asistentes) se conserva como dato informativo en HU-01.
+**HU-23** (Calcular personal de cocina para almuerzo) y **HU-24** (Calcular personal de cocina para buffet) se eliminaron el 20 de octubre de 2026. Ya no se registra el tipo de servicio de comida y el personal de cocina se calcula con una sola regla, que quedó en **HU-22**. Lo que cubrían pasa así: RF-30 y RF-31 se eliminan; RN-02 (buffet en más de 300 asistentes) se conserva como dato informativo en HU-01\.
 
 # **Restricciones del sistema (no son historias de usuario)**
 

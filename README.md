@@ -8,6 +8,8 @@ SIGEV ayuda a una empresa de eventos a **planificar cada evento con precisión**
 
 ## Contenido
 
+- [Estado del proyecto](#estado-del-proyecto)
+- [Documentación del proyecto](#documentación-del-proyecto)
 - [Funcionalidades](#funcionalidades)
 - [Capturas](#capturas)
 - [Arquitectura](#arquitectura)
@@ -19,6 +21,30 @@ SIGEV ayuda a una empresa de eventos a **planificar cada evento con precisión**
 - [Reglas de negocio](#reglas-de-negocio)
 - [Flujo de trabajo del equipo](#flujo-de-trabajo-del-equipo)
 - [Pendientes y próximos pasos](#pendientes-y-próximos-pasos)
+
+---
+
+## Estado del proyecto
+
+El proyecto se cerró el **7 de diciembre de 2026** con las **54 historias del Product Backlog aprobadas** por el Product Owner, en 7 sprints y 2 semanas de integración, sin mover ninguna fecha de entrega.
+
+- **Entregas:** Entrega 1 el 13 de octubre, Entrega 2 el 17 de noviembre y entrega final el 15 de diciembre de 2026. La documentación final (versión 3.0) se envía el 10 de diciembre.
+- **Calidad:** el QA del Product Owner encontró 15 defectos (5 críticos, 5 altos, 4 medios y 1 bajo) y todos se corrigieron.
+- **Validación:** cinco usuarios externos usaron el sistema el 1 y el 3 de diciembre, y un evento de referencia (una confirmación de 60 personas) está cargado igual en producción y en QA. Limitación: no hubo datos de un evento real ya ejecutado.
+
+---
+
+## Documentación del proyecto
+
+| Documento | Versión | Archivo |
+| --- | --- | --- |
+| Project Charter | 3.0 | [spec/00_Project_Charter_SIGEV_v3_0.md](spec/00_Project_Charter_SIGEV_v3_0.md) |
+| Requerimientos | 3.0 | [spec/01_Requerimientos_SIGEV_v3_0.md](spec/01_Requerimientos_SIGEV_v3_0.md) |
+| Historias de usuario | 3.0 | [spec/02_Historias_de_Usuario_SIGEV_v3_0.md](spec/02_Historias_de_Usuario_SIGEV_v3_0.md) |
+| Product Backlog | 3.0 | [spec/03_Product_Backlog_SIGEV_v3_0.md](spec/03_Product_Backlog_SIGEV_v3_0.md) |
+| Plan de Entregas y Sprints | 3.0 | [spec/04_Plan_de_Entregas_y_Sprints_SIGEV_v3_0.md](spec/04_Plan_de_Entregas_y_Sprints_SIGEV_v3_0.md) |
+| Diseño del modelo de datos del balance logístico | — | [spec/05_Diseno_Modelo_Datos_Balance_Logistico.md](spec/05_Diseno_Modelo_Datos_Balance_Logistico.md) |
+| Manual de usuario | 1.0 | [spec/06_Manual_de_Usuario_SIGEV_v1_0.md](spec/06_Manual_de_Usuario_SIGEV_v1_0.md) |
 
 ---
 
@@ -39,6 +65,12 @@ SIGEV ayuda a una empresa de eventos a **planificar cada evento con precisión**
 | HU-48 | **Sumar el costo de los servicios al evento:** cada servicio adicional lleva un valor obligatorio mayor que 0, cobrado **por hora** o **por servicio**. Costo = valor × horas (por hora) o valor × cantidad (por servicio), y se suma al costo total estimado del evento, que se muestra desglosado. Ejemplo: DJ a $100.000 la hora por 5 horas → $500.000. | Nuevo evento · paso 2 y 3, detalle del evento |
 | HU-38 / HU-39 | **Servicios opcionales:** el DJ, la música, el entretenimiento y demás servicios se registran y se consultan dentro del evento y suman a su costo estimado, pero no generan cálculos de personal, alimentos, bebidas ni mobiliario y no entran al balance logístico. | Nuevo evento, detalle del evento, balance logístico |
 | HU-06 | Consultar los eventos con búsqueda, filtro por estado y el detalle de sus requerimientos y costos. | `/eventos` |
+| HU-53 | **Detalle del evento en una ventana:** al abrir un evento su detalle aparece en una ventana sobre la lista, con las pestañas Datos, Alimentos y bebidas, Mobiliario, Servicios, Personal y Costo; se cierra con la X o con la tecla Esc. | `/eventos` |
+| HU-50 | **Editar un evento:** «Editar evento» abre los tres pasos del registro con los datos guardados y las mismas validaciones; si cambian los asistentes, se recalculan las cantidades. | Eventos · detalle del evento |
+| HU-51 | **Cambiar el estado del evento:** Planificación, Confirmado, Realizado o Cancelado, desde la pestaña Datos. Un evento cancelado solo puede volver a Planificación y uno realizado ya no cambia de estado. | Eventos · detalle del evento |
+| HU-52 / HU-54 / HU-60 | **Hora de inicio:** se muestra en formato de 12 horas con a. m. o p. m., se elige con una rueda, como una alarma, y va de las 8:00 a. m. a las 9:00 p. m. (solo limita el inicio). | Nuevo evento · paso 1 |
+| HU-58 | **Pestañas y botones que se distinguen:** al registrar un evento, las pestañas de requerimientos se notan y «Atrás» y «Siguiente» tienen color propio. | Nuevo evento |
+| HU-59 | **Editar lo ya agregado:** un elemento ya agregado al evento se edita desde su fila, sin borrarlo y volverlo a agregar. | Nuevo evento · paso 2 |
 | HU-08 | Registrar elementos del inventario propio, actualizar su cantidad y consultarlos. | `/inventario` |
 | HU-11 | Registrar adquisiciones que suman al inventario, con historial de todos los movimientos. | `/inventario` |
 | HU-09 | Clasificar el inventario en cuatro categorías cerradas: Mobiliario, Bebidas Generales, Licores para Cócteles y Vajilla. No existe «Decoración». Se filtra por categoría y se puede cambiar la categoría de un elemento (por ahora solo en la API). | `/inventario` |
@@ -61,6 +93,11 @@ SIGEV ayuda a una empresa de eventos a **planificar cada evento con precisión**
 | HU-57 | **Lista de cocineros programados:** el detalle del evento muestra, en su propio bloque, cada cocinero asignado con su nombre, su contacto y su estado. Un evento sin cocineros lo dice. **No se guarda historial de asignaciones.** | Eventos · detalle del evento |
 | HU-36 | **Calendario de eventos:** la opción **Calendario** muestra los eventos según su fecha en vistas de Mes, Semana, Día y Agenda, con filtro por estado, buscador, resumen del mes y aviso de día lleno (3 eventos). Los cancelados se ven solo si se piden. Al tocar un espacio libre se ofrece registrar un evento con esa fecha, y al terminar se vuelve al calendario. Del servidor se piden solo los eventos de las fechas que se ven. |
 | HU-37 | **Información del evento desde el calendario:** al tocar un evento se ven su tipo, sus asistentes y el estado de su balance logístico (todo cubierto, cuántos recursos faltan, sin configurar o no aplica si está cancelado), con acceso al balance y al detalle. |
+| HU-31 | **Balance logístico del evento:** reúne personal, alimentos, ingredientes, bebidas y mobiliario, compara lo requerido con lo disponible y muestra qué falta, con contadores y porcentaje de completitud. «Sincronizar» lo actualiza con los datos más recientes del evento y del inventario. | Eventos · detalle · «Balance logístico» |
+| HU-32 | **Estado de cada recurso:** cada recurso del balance muestra lo requerido, lo disponible, lo que falta y su estado (listo, por comprar, por conseguir o pendiente), con filtros por tipo y «Solo faltantes». | Balance logístico |
+| HU-33 | **Fechas límite:** a cada recurso pendiente se le pone una fecha límite. | Balance logístico |
+| HU-34 | **Actualizar el estado de un recurso:** cuando se consigue, pasa a «Listo»; no existe un estado «comprado». | Balance logístico |
+| HU-35 | **Faltantes anticipados:** «Ver faltantes anticipados» muestra solo lo que no está listo, con su estado y su fecha límite. | Eventos · detalle del evento |
 
 Además, toda la aplicación tiene **modo claro y modo oscuro**, que se cambia desde el menú lateral o desde el login.
 
@@ -354,5 +391,5 @@ La estructura completa está en [`backend/src/db/schema.sql`](backend/src/db/sch
 
 - **Registrar qué usuario hace cada movimiento del inventario:** la API ya exige sesión y el token trae el usuario; falta guardarlo en el historial.
 - **Diseño responsive:** la interfaz está pensada para escritorio; la adaptación a celular y tablet (menú de cajón y tablas en tarjetas) está lista en el PR #32, pendiente de mezclar.
+- **Validar con los datos de un evento real ya ejecutado:** la validación del MVP se hizo con usuarios externos y con un evento de referencia, porque no se consiguieron esos datos.
 - **Conectar Vercel directamente a este repositorio:** hoy se publica desde una copia y la sincronización es manual (ver la guía del proceso de despliegue).
-- **Editar un evento ya creado y cambiar su estado** (Sprint 5): editar todos sus datos con las mismas validaciones del registro (HU-50) y cambiar el estado desde la interfaz entre Planificación, Confirmado, Realizado y Cancelado (HU-51). Un evento cancelado puede volver a planificación; uno realizado ya no cambia de estado.
